@@ -9,7 +9,6 @@
 // valid and accepted by the per-minute limit (100). Baseline: a plain logger that writes one row per failing request = 100.
 // No network, no login, no secrets, nothing is written anywhere.
 import { ingest, resetLimits, KEEP_DAYS, PER_MINUTE } from "../src/index.js";
-import { execFileSync } from "node:child_process";
 
 const requests = 100, distinct = 10;
 const rows = [];
@@ -47,9 +46,8 @@ for (let i = 0; i < requests; i++) {
   if (res.status === 200) accepted++;
 }
 if (accepted !== requests) throw new Error(`only ${accepted} of ${requests} requests were accepted; the workload is not valid`);
-const sha = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: new URL("..", import.meta.url).pathname }).toString().trim();
 console.log(JSON.stringify({
   value: rows.length, baseline: requests, unit: `rows stored per ${requests} failing requests`,
-  requests, distinct, inserts, updates, keepDays: KEEP_DAYS, perMinuteLimit: PER_MINUTE, commit: sha,
+  requests, distinct, inserts, updates, keepDays: KEEP_DAYS, perMinuteLimit: PER_MINUTE,
   measuredAt: new Date().toISOString(), run: process.env.GITHUB_SERVER_URL ? `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}` : "local",
 }, null, 2));

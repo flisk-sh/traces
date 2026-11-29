@@ -8,7 +8,6 @@
   "updates": 90,
   "keepDays": 14,
   "perMinuteLimit": 100,
-  "commit": "39e9576",
-  "measuredAt": "2026-11-29T20:42:18.289Z",
+  "measuredAt": "2026-11-29T21:28:35.668Z",
   "run": "local"
 }

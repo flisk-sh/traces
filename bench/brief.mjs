@@ -21,7 +21,7 @@ const doors = [
   (await status("https://traces.flisk.si/api/events")) === 404,
 ].filter(Boolean).length;
 const tests = readdirSync(join(root, "test")).filter((f) => f.endsWith(".test.js"))
-  .reduce((n, f) => n + (readFileSync(join(root, "test", f), "utf8").match(/^\s*(?:test|it)\(/gm) ?? []).length, 0);
+  .reduce((n, f) => n + readFileSync(join(root, "test", f), "utf8").split("\n").filter((l) => /^(test|it)\(/.test(l.trimStart())).length, 0);
 
 const out = {
   what: { value: KINDS.length, unit: "problem kinds", source: "src/index.js" },

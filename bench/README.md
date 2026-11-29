@@ -9,7 +9,7 @@ with a count. The metric is how many rows a burst of failures leaves in the tabl
 `ingest()` from `src/index.js`, 100 valid failing requests from one app in one minute, 10 distinct failures (route and
 reason) in turn, against an in-memory stand-in for the D1 table. The stand-in answers the three statements `record()`
 issues (find the same event in the last minute, bump its count, insert a row) and counts the rows. The output is
-`bench/north-star.json` (`value` rows stored, `baseline` rows a plain logger would write, the commit and the date).
+`bench/north-star.json` (`value` rows stored, `baseline` rows a plain logger would write and the date).
 
 **Baseline:** a plain logger writes one row per failing request: 100. That is by definition, not a second measured
 system.
