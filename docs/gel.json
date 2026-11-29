@@ -3,5 +3,7 @@
   "guards": {
     "done-without-green": "block",
     "secret-scan": "block"
-  }
+  },
+  "status": "active",
+  "owner": "@odykyi"
 }
