@@ -1,0 +1,38 @@
+{
+  "what": {
+    "value": 5,
+    "unit": "problem kinds",
+    "source": "src/index.js",
+    "measuredAt": "2026-11-29"
+  },
+  "who": {
+    "value": 16,
+    "unit": "visitors, 30 days",
+    "source": "docs/analytics-30d.json",
+    "measuredAt": "2026-11-29"
+  },
+  "why": {
+    "value": 90,
+    "unit": "rows not stored per 100 failing requests",
+    "source": "bench/north-star.json",
+    "measuredAt": "2026-11-29"
+  },
+  "how": {
+    "value": 30,
+    "unit": "tests",
+    "source": "bench/brief.mjs",
+    "measuredAt": "2026-11-29"
+  },
+  "where": {
+    "value": 3,
+    "unit": "public doors answering as designed, of 3",
+    "source": "https://traces.flisk.si/",
+    "measuredAt": "2026-11-29"
+  },
+  "when": {
+    "value": 2.22,
+    "unit": "pageviews per visit",
+    "source": "docs/analytics-30d.json",
+    "measuredAt": "2026-11-29"
+  }
+}

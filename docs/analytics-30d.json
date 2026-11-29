@@ -1,0 +1,7 @@
+{
+  "site": "traces.flisk.si",
+  "range": "30d",
+  "readOn": "2026-11-29",
+  "source": "Flisk Analytics site_stats for traces.flisk.si (analytics.flisk.si), copied as returned; no sign-in needed to read it from the Flisk Analytics tool",
+  "current": {"visitors":16,"visits":18,"pageviews":40,"viewsPerVisit":2.22,"bounceRate":78}
+}

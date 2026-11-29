@@ -2,8 +2,66 @@
   "mode": "block",
   "guards": {
     "done-without-green": "block",
-    "secret-scan": "block"
+    "secret-scan": "block",
+    "north-star": "block",
+    "product-brief": "block"
   },
   "status": "active",
-  "owner": "@odykyi"
+  "owner": "@odykyi",
+  "north_star": {
+    "metric": "rows stored per 100 failing requests, through the real ingest code",
+    "baseline": "a plain logger that writes one row per failing request",
+    "target": {
+      "ratio": 5,
+      "better": "lower"
+    },
+    "result": "bench/north-star.json",
+    "evidence": "bench/README.md",
+    "measure": "node bench/north-star.mjs",
+    "max_age_days": 30
+  },
+  "north_star_candidate": {
+    "metric": "median hours from a recorded problem to its cause being fixed",
+    "state": "not-measured",
+    "declared": "2026-11-29",
+    "review_by": "2027-02-27",
+    "owner": "odykyi",
+    "promote_when": [
+      "reading traces is possible without a login for a published, redacted summary (today it needs GitHub sign-in or ADMIN_KEY)",
+      "each problem row can be linked to the pull request that fixed it, so the hours are computed and not guessed",
+      "four weeks of real rows, not a planted workload"
+    ]
+  },
+  "brief": {
+    "what": {
+      "answer": "records only errors, reroutes, slow flows and hit caps",
+      "metric": "problem kinds accepted",
+      "target": 5
+    },
+    "who": {
+      "answer": "the people who run Flisk apps and read what went wrong",
+      "metric": "visitors in the last 30 days",
+      "target": 10
+    },
+    "why": {
+      "answer": "a normal request writes nothing so it fits the free tier",
+      "metric": "rows not stored per 100 failing requests",
+      "target": 50
+    },
+    "how": {
+      "answer": "a Worker that checks each event, hides keys, merges repeats and deletes rows after 14 days",
+      "metric": "tests defined",
+      "target": 40
+    },
+    "where": {
+      "answer": "traces.flisk.si, read after signing in with GitHub",
+      "metric": "public doors answering as designed",
+      "target": 3
+    },
+    "when": {
+      "answer": "when a request fails, is rerouted, runs slow or hits a cap",
+      "metric": "pageviews per visit",
+      "target": 3
+    }
+  }
 }
