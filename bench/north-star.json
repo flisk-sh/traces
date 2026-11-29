@@ -1,0 +1,14 @@
+{
+  "value": 10,
+  "baseline": 100,
+  "unit": "rows stored per 100 failing requests",
+  "requests": 100,
+  "distinct": 10,
+  "inserts": 10,
+  "updates": 90,
+  "keepDays": 14,
+  "perMinuteLimit": 100,
+  "commit": "39e9576",
+  "measuredAt": "2026-11-29T20:42:18.289Z",
+  "run": "local"
+}
