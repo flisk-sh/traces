@@ -6,7 +6,7 @@
     "north-star": "block",
     "product-brief": "block"
   },
-  "status": "active",
+  "status": "production",
   "owner": "@odykyi",
   "north_star": {
     "metric": "rows stored per 100 failing requests, through the real ingest code",
