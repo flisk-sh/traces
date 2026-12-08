@@ -18,10 +18,10 @@
     "measuredAt": "2026-11-29"
   },
   "how": {
-    "value": 30,
+    "value": 48,
     "unit": "tests",
     "source": "bench/brief.mjs",
-    "measuredAt": "2026-11-29"
+    "measuredAt": "2026-12-08"
   },
   "where": {
     "value": 3,

@@ -1,5 +1,6 @@
 import { PAGE } from './page.js';
 import { buildGraph } from './graph.js';
+import { codeOf, computerOf, groupBuilds } from './builds.js';
 
 import { verifyLoginToken, makeSession, readSession, mayRead } from './session.js';
 export const KINDS = ['error', 'rerouted', 'slow', 'unexpected', 'capped'];
@@ -67,15 +68,18 @@ export function overLimit(app, now = Date.now(), limit = PER_MINUTE) {
 }
 export const resetLimits = () => { hits.clear(); lastCleanup = 0; };
 
-// Keep distinct reroute destinations and languages intact for the graph.
+// Keep distinct reroute destinations and languages intact for the graph, and the computer type of a failed build.
 export async function record(env, app, e, now = new Date()) {
   const at = now.toISOString();
   const since = new Date(now.getTime() - 60000).toISOString();
+  const computer = e.kind === 'unexpected' && codeOf(e.why) ? computerOf(e.actual) : 'unknown';
+  const sameComputer = computer === 'unknown' ? null : ` computer=${computer} `;
   const same = await env.DB.prepare(`SELECT id FROM traces
     WHERE app = ? AND route = ? AND kind = ? AND why = ? AND last >= ?
       AND (kind <> 'rerouted' OR (actual IS ? AND lang IS ?))
+      AND (? IS NULL OR instr(' ' || actual || ' ', ?) > 0)
     ORDER BY id DESC LIMIT 1`)
-    .bind(app, e.route, e.kind, e.why, since, e.actual ?? null, e.lang ?? null)
+    .bind(app, e.route, e.kind, e.why, since, e.actual ?? null, e.lang ?? null, sameComputer, sameComputer)
     .first();
   if (same) {
     await env.DB.prepare('UPDATE traces SET n = n + 1, last = ? WHERE id = ?').bind(at, same.id).run();
@@ -92,6 +96,19 @@ export async function cleanup(env, now = new Date()) {
   await env.DB.prepare('DELETE FROM traces WHERE created < ?').bind(before).run();
 }
 
+// Failed builds of the last `days`, against the `days` before that. Follows the app filter, never the kind filter.
+// The period before is only compared while all of it is still kept.
+async function failedBuilds(env, days, app, now) {
+  const compare = days * 2 <= KEEP_DAYS;
+  const since = new Date(now - days * 86400000).toISOString();
+  const from = compare ? new Date(now - 2 * days * 86400000).toISOString() : since;
+  const where = ['created >= ?', "kind = 'unexpected'", "why LIKE 'build.%:%'"];
+  const args = [since, since, from];
+  if (app) { where.push('app = ?'); args.push(app); }
+  const rows = await env.DB.prepare(`SELECT why, actual, SUM(CASE WHEN created >= ? THEN n ELSE 0 END) AS count, SUM(CASE WHEN created < ? THEN n ELSE 0 END) AS previous, MAX(last) AS last FROM traces WHERE ${where.join(' AND ')} GROUP BY why, actual`).bind(...args).all();
+  return groupBuilds(rows.results, compare);
+}
+
 // GET /api/events?days=7&app=chat&kind=rerouted: a signed-in login from ADMIN_LOGINS (the page), or Authorization: Bearer <ADMIN_KEY> (scripts)
 export async function events(request, env) {
   const key = env.ADMIN_KEY || '';
@@ -101,14 +118,16 @@ export async function events(request, env) {
   const kind = q.get('kind');
   if (kind !== null && !KINDS.includes(kind)) return json(400, { error: `kind must be one of ${KINDS.join(', ')}` });
   const days = Math.min(KEEP_DAYS, Math.max(1, Number(q.get('days')) || 7));
-  const since = new Date(Date.now() - days * 86400000).toISOString();
+  const now = Date.now();
+  const since = new Date(now - days * 86400000).toISOString();
   const where = ['created >= ?'];
   const args = [since];
   if (q.get('app')) { where.push('app = ?'); args.push(q.get('app')); }
   if (kind !== null) { where.push('kind = ?'); args.push(kind); }
   const rows = await env.DB.prepare(`SELECT id, created, last, app, route, kind, why, expected, actual, model, effort, ms, status, detail, lang, n FROM traces WHERE ${where.join(' AND ')} ORDER BY id DESC LIMIT 100`).bind(...args).all();
   const totals = await env.DB.prepare('SELECT app, kind, SUM(n) AS events FROM traces WHERE created >= ? GROUP BY app, kind ORDER BY events DESC').bind(since).all();
-  return json(200, { days, totals: totals.results, events: rows.results });
+  const builds = await failedBuilds(env, days, q.get('app'), now);
+  return json(200, { days, builds, totals: totals.results, events: rows.results });
 }
 
 // GET /api/graph?days=7&app=chat: counts of every reroute by day, reason, model, destination and language, for the Graph tab. Same access as /api/events.
