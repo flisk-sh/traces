@@ -22,6 +22,27 @@ Read them at https://traces.flisk.si: press Sign in with GitHub (login.flisk.si)
 
 The `/api/events` response reports the effective `days` value. The default is 7 for a missing, zero, or nonnumeric value; other numeric values are clamped to 1–14. Omit `app` or `kind` to leave that filter open. An explicit `kind` must be `error`, `rerouted`, `slow`, `unexpected`, or `capped`. Other values return HTTP 400.
 
+## Failed builds
+
+A run that was asked to build something and failed sends one trace: `kind` is `unexpected`, `why` starts with the code and a colon, and `actual` is short fixed words such as `computer=browser steps=8/8 published=0` (`computer` is `browser`, `fleet` or `none`). A run that worked sends nothing. One exception: `build.offline_system` is also sent when the system was refused and a one-page demo was published instead (`published=1`), because the system that was asked for was not built.
+
+| code | what happened |
+|---|---|
+| `build.no_link` | a publish, site or system step failed and no link came out |
+| `build.out_of_steps` | the step budget ended with no link |
+| `build.offline_system` | a system of services was asked of a computer with no network |
+| `build.claimed_success` | no link, a build was attempted, and the reply reads as if it was made |
+| `build.missing_file` | publish was refused because a linked file was never written |
+
+The page lists them first, under "Builds that failed". Scripts get the same grouping as `builds` in `GET /api/events`:
+
+```json
+"builds": { "total": 3, "previous": 1, "groups": [
+  { "code": "build.no_link", "count": 3, "previous": 1, "last": "2026-12-07T09:30:00.000Z", "computers": { "browser": 2, "fleet": 1 } } ] }
+```
+
+`builds` follows `days` and `app`, not `kind`. `previous` counts the same length of time just before. It is `null` when `days` is over 7, because only 14 days are kept. A group with `count` 0 failed in the period before and not in this one.
+
 ## Deploy
 
 ```bash

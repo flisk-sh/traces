@@ -26,16 +26,18 @@ td:first-child,.dim{color:var(--mute)}td:first-child{font:400 12px var(--mono);w
 td[class^=k-]{font:500 12px var(--mono)}td[class^=k-]::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:8px;background:currentColor}
 .k-error,.k-unexpected{color:var(--bad)}.k-rerouted,.k-slow{color:var(--warn)}.k-capped{color:var(--violet)}
 #msg{padding:18px 14px;color:var(--mute)}#msg:empty{display:none}
+#builds{padding:0;overflow:hidden}#builds h2{padding:14px 14px 0}#builds th{background:var(--card2)}#builds td:first-child{font:inherit;color:var(--ink);white-space:normal}.up{color:var(--bad)}.down{color:var(--ok)}.narrow{display:none}
 footer{margin-top:28px;font:400 12px var(--mono);color:var(--faint)}
 .tabs{display:flex;gap:6px;margin-bottom:18px}.tabs button{background:var(--card);color:var(--soft);border:1px solid var(--line);font-weight:400}.tabs button.on{background:var(--ink);color:#000;border-color:var(--ink)}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:18px}.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}.kpi small{display:block;font:500 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}.kpi b{display:block;font:300 26px/1.3 Inter,system-ui,sans-serif;word-break:break-word}.kpi em{font:400 12px var(--mono);color:var(--mute);font-style:normal}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}.card h2{font:500 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin:0 0 10px}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}.lg{display:flex;flex-wrap:wrap;gap:12px;font:400 12px var(--mono);color:var(--soft);margin-bottom:8px}.lg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
 svg text{font:400 11px var(--mono);fill:var(--soft)}svg .m{fill:var(--mute)}svg{width:100%;height:auto;display:block}
-@media(max-width:640px){.hide{display:none}main{padding-top:24px}td,th{padding:10px}}
+@media(max-width:640px){.narrow{display:inline}.hide{display:none}main{padding-top:24px}td,th{padding:10px}}
 </style><script defer data-domain="traces.flisk.si" src="https://flisk.sh/a.js"></script><script src="https://flisk.si/assets/bar.js" data-product="Traces" data-icon="traces" data-accent="#b49cff" data-siblings="Cilytics,Ranker" data-text="Shows only the requests across Flisk that went wrong." defer></script></head><body><main>
 <!--LOGIN--><div class="kicker">Flisk &middot; Traces</div><h1>Only what <span>went wrong.</span></h1><p>Errors, reroutes, slow or unexpected flows and hit caps. A normal request writes nothing. Kept 14 days.</p>
 <div class="bar"><a class="btn" id="signin" href="/auth/start">Sign in with GitHub</a><select id="app"><option value="">All apps</option></select><select id="kind"><option value="">All kinds</option><option>error</option><option>rerouted</option><option>slow</option><option>unexpected</option><option>capped</option></select><select id="days"><option value="1">Last 1 day</option><option value="7" selected>Last 7 days</option><option value="14">Last 14 days</option></select><button id="go">Refresh</button></div>
+<section class="card" id="builds" hidden><h2>Builds that failed</h2><table><thead><tr><th>Failure</th><th>Count</th><th>Trend</th><th>Computer</th><th class="hide" title="UTC">Last seen (UTC)</th></tr></thead><tbody id="buildrows"></tbody></table></section>
 <div class="tabs"><button type="button" id="tabrows" class="on">Rows</button><button type="button" id="tabgraph">Graph</button></div>
 <div class="tot" id="tot"></div>
 <div id="graph" hidden><div class="kpis" id="kpis"></div><div class="card"><h2>Asks that were rerouted: where they went</h2><div id="tree"></div></div><div class="card"><h2>Reroutes per day</h2><div class="lg" id="daylg"></div><div id="daily"></div></div><div class="grid2"><div class="card"><h2>Why wolf did not answer</h2><div id="reasons"></div></div><div class="card"><h2>Model that answered</h2><div id="models"></div></div></div><div class="card"><h2>Request language</h2><div id="langs"></div></div></div>
@@ -43,23 +45,37 @@ svg text{font:400 11px var(--mono);fill:var(--soft)}svg .m{fill:var(--mute)}svg{
 </main><script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let rowsRequest=0;
+let rowsRequest=0,tab='rows',hasBuilds=false;
+const BUILD={'build.no_link':'Publish step failed, no link','build.out_of_steps':'Ran out of steps, no link','build.offline_system':'System asked of a computer with no network','build.claimed_success':'Said it was built, but there is no link','build.missing_file':'Publish refused: a linked file was never written'};
+const when=s=>s.slice(5,16).replace('T',' ');
+function trend(g){
+  if(g.previous==null)return '<span class="dim" title="Only 14 days are kept, so the period before is gone">not kept</span>';
+  if(g.count===g.previous)return '<span class="dim">same as before</span>';
+  if(!g.previous)return '<span class="up">new</span>';
+  return g.count>g.previous?'<span class="up">↑ up from '+g.previous+'</span>':'<span class="down">↓ down from '+g.previous+'</span>';
+}
+function showBuilds(b){
+  hasBuilds=!!b;$('builds').hidden=!hasBuilds||tab!=='rows';
+  if(!b){$('buildrows').innerHTML='';return}
+  $('buildrows').innerHTML=b.groups.map(g=>'<tr><td>'+esc(Object.hasOwn(BUILD,g.code)?BUILD[g.code]:'Build failed')+'<div class="dim">'+esc(g.code)+'<span class="narrow"> · last '+esc(when(g.last))+'</span></div></td><td>'+Number(g.count)+'</td><td>'+trend(g)+'</td><td>'+esc(Object.entries(g.computers).map(c=>c[0]+' '+c[1]).join(' · '))+'</td><td class="hide dim">'+esc(when(g.last))+'</td></tr>').join('')||'<tr><td colspan="5" class="dim">No failed builds recorded in this time.</td></tr>';
+}
 async function load(){
   const request=++rowsRequest;
   const q=new URLSearchParams({days:$('days').value});if($('app').value)q.set('app',$('app').value);if($('kind').value)q.set('kind',$('kind').value);
   $('msg').textContent='Loading…';
   const r=await fetch('/api/events?'+q,{credentials:'same-origin'});
   if(request!==rowsRequest)return;
-  if(!r.ok){$('msg').textContent='Sign in with a GitHub account that may read traces.';$('rows').innerHTML='';$('tot').innerHTML='';$('wrapt').querySelector('table').style.display='none';return}
+  if(!r.ok){$('msg').textContent='Sign in with a GitHub account that may read traces.';$('rows').innerHTML='';$('tot').innerHTML='';$('wrapt').querySelector('table').style.display='none';showBuilds(null);return}
   const d=await r.json();
   if(request!==rowsRequest)return;
   $('wrapt').querySelector('table').style.display='';
   $('signin').style.display='none';
+  showBuilds(d.builds);
   const apps=[...new Set(d.totals.map(t=>t.app))];const cur=$('app').value;
   $('app').innerHTML='<option value="">All apps</option>'+apps.map(a=>'<option'+(a===cur?' selected':'')+'>'+esc(a)+'</option>').join('');
   $('tot').innerHTML=d.totals.map(t=>'<button type="button" class="'+(t.app===$('app').value&&t.kind===$('kind').value?'on':'')+'" data-app="'+esc(t.app)+'" data-kind="'+esc(t.kind)+'" title="Show only this">'+esc(t.app)+' · '+esc(t.kind)+' · '+t.events+'</button>').join('')||'';
   $('msg').textContent=d.events.length?'':'Nothing went wrong in this time. That is the goal.';
-  $('rows').innerHTML=d.events.map(e=>'<tr><td class="dim">'+esc(e.created.slice(5,16).replace('T',' '))+'</td><td>'+esc(e.app)+'</td><td class="k-'+esc(e.kind)+'">'+esc(e.kind)+(e.n>1?' ×'+e.n:'')+'</td><td>'+esc(e.why)+'<div class="dim">'+esc(e.route)+(e.detail?' · '+esc(e.detail):'')+'</div></td><td class="hide">'+esc([e.expected,e.actual].filter(Boolean).join(' → '))+'</td><td class="hide">'+(e.ms!=null?Math.round(e.ms/100)/10+' s':'')+'</td></tr>').join('');
+  $('rows').innerHTML=d.events.map(e=>'<tr><td class="dim">'+esc(when(e.created))+'</td><td>'+esc(e.app)+'</td><td class="k-'+esc(e.kind)+'">'+esc(e.kind)+(e.n>1?' ×'+e.n:'')+'</td><td>'+esc(e.why)+'<div class="dim">'+esc(e.route)+(e.detail?' · '+esc(e.detail):'')+'</div></td><td class="hide">'+esc([e.expected,e.actual].filter(Boolean).join(' → '))+'</td><td class="hide">'+(e.ms!=null?Math.round(e.ms/100)/10+' s':'')+'</td></tr>').join('');
 }
 $('tot').onclick=e=>{const b=e.target.closest('button');if(!b)return;const on=b.classList.contains('on');$('app').value=on?'':b.dataset.app;$('kind').value=on?'':b.dataset.kind;load()};
 
@@ -114,8 +130,7 @@ async function loadGraph(){
   if(!r.ok){$('kpis').innerHTML='<div class="kpi"><small>Sign in</small><b>Not allowed</b></div>';return}
   graphView(await r.json());
 }
-let tab='rows';
-function setTab(t){tab=t;$('graph').hidden=t!=='graph';$('wrapt').hidden=t==='graph';$('tot').hidden=t==='graph';$('kind').hidden=t==='graph';$('tabrows').className=t==='rows'?'on':'';$('tabgraph').className=t==='graph'?'on':'';if(t==='graph')loadGraph()}
+function setTab(t){tab=t;$('builds').hidden=!hasBuilds||t!=='rows';$('graph').hidden=t!=='graph';$('wrapt').hidden=t==='graph';$('tot').hidden=t==='graph';$('kind').hidden=t==='graph';$('tabrows').className=t==='rows'?'on':'';$('tabgraph').className=t==='graph'?'on':'';if(t==='graph')loadGraph()}
 $('tabrows').onclick=()=>setTab('rows');$('tabgraph').onclick=()=>setTab('graph');
 const again=()=>tab==='graph'?loadGraph():load();$('go').onclick=again;['app','kind','days'].forEach(i=>$(i).onchange=again);load();
 </script></body></html>`;
