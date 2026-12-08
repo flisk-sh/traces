@@ -1,25 +1,10 @@
 import { test, expect, beforeEach } from 'bun:test';
-import { Database } from 'bun:sqlite';
-import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import worker, { validate, record, resetLimits } from '../src/index.js';
 import { codeOf, computerOf, groupBuilds } from '../src/builds.js';
 import { PAGE } from '../src/page.js';
+import { d1 } from './d1.js';
 
-function d1() {
-  const db = new Database(':memory:');
-  db.exec(readFileSync(new URL('../schema.sql', import.meta.url), 'utf8'));
-  return {
-    raw: db,
-    prepare: (sql) => ({
-      bind: (...a) => ({
-        run: async () => db.prepare(sql).run(...a),
-        first: async () => db.prepare(sql).get(...a) ?? null,
-        all: async () => ({ results: db.prepare(sql).all(...a) }),
-      }),
-    }),
-  };
-}
 const env = () => ({ DB: d1(), TRACE_KEYS: 'chat:ck, inference:ik', ADMIN_KEY: 'adm' });
 beforeEach(resetLimits);
 
