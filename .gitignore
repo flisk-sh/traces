@@ -1,0 +1,5 @@
+node_modules/
+
+# Wrangler local state: it names the Cloudflare account and where it ran
+.wrangler/
+.dev.vars
