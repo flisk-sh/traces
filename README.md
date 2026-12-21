@@ -47,6 +47,7 @@ The page lists them first, under "Builds that failed". Scripts get the same grou
 
 ```bash
 bunx wrangler@4 d1 execute flisk-jobs --remote --file schema.sql   # a free account is at its D1 limit, so the table shares flisk-jobs
+bunx wrangler@4 d1 migrations apply flisk-jobs --remote             # columns added since; the deploy workflow does this too
 bunx wrangler@4 secret put TRACE_KEYS               # chat:<key>,inference:<key>   (openssl rand -hex 24 for each key)
 bunx wrangler@4 secret put SESSION_SECRET           # openssl rand -hex 32
 bunx wrangler@4 secret put ADMIN_KEY                # optional, for scripts

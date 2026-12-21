@@ -98,7 +98,7 @@ export async function record(env, app, e, now = new Date()) {
       .bind(...legacy, e.req ?? null, e.sha ?? null, e.tokens ?? null, e.cost_micro ?? null, at)
       .run();
   } catch (err) {
-    // The table was made before req, sha, tokens and cost_micro existed (schema.sql has the ALTER lines): keep the row, drop only those four.
+    // The table was made before req, sha, tokens and cost_micro existed (migrations/ adds them): keep the row, drop only those four.
     if (!/no column named|no such column/i.test(String(err?.message))) throw err;
     await env.DB.prepare('INSERT INTO traces (created, app, route, kind, why, expected, actual, model, effort, ms, status, detail, lang, n, last) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)')
       .bind(...legacy, at)

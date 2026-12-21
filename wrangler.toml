@@ -8,6 +8,7 @@ routes = [{ pattern = "traces.flisk.si", custom_domain = true }]
 
 # The account is at its D1 limit, so the traces table lives inside the flisk-jobs database (its own table, no clash).
 #   bunx wrangler@4 d1 execute flisk-jobs --remote --file schema.sql
+#   bunx wrangler@4 d1 migrations apply flisk-jobs --remote
 [[d1_databases]]
 binding = "DB"
 database_name = "flisk-jobs"
