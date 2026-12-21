@@ -15,7 +15,7 @@ test('the events query rejects an unrecognized kind with the supported kinds', a
   const response = await worker.fetch(request, env());
   expect(response.status).toBe(400);
   expect(await response.json()).toEqual({
-    error: 'kind must be one of error, rerouted, slow, unexpected, capped',
+    error: 'kind must be one of error, rerouted, slow, unexpected, capped, sampled',
   });
 });
 
@@ -311,4 +311,46 @@ test('GET / escapes the login', async () => {
   e.ADMIN_LOGINS = '<b>x';
   const set = await makeSession(e, '<b>x');
   expect(hookOf(await (await getPage(e, set.split(';')[0])).text())).toEqual(['&lt;b&gt;x']);
+});
+
+test('req, sha, tokens and cost_micro are stored and can be read back by request id', async () => {
+  const e = env();
+  const sent = { ...ev, req: 'req_8f3a91bc', sha: 'ABCDEF1234567', tokens: 1830, cost_micro: 2450 };
+  expect((await post(e, 'ck', sent)).status).toBe(200);
+  const row = e.DB.raw.prepare('SELECT req, sha, tokens, cost_micro FROM traces').get();
+  expect(row).toEqual({ req: 'req_8f3a91bc', sha: 'abcdef1234567', tokens: 1830, cost_micro: 2450 });
+  const r = await worker.fetch(new Request('https://t/api/events?req=req_8f3a91bc', { headers: { authorization: 'Bearer adm' } }), e);
+  const body = await r.json();
+  expect(body.events.length).toBe(1);
+  expect(body.events[0].sha).toBe('abcdef1234567');
+  const none = await (await worker.fetch(new Request('https://t/api/events?req=req_other999', { headers: { authorization: 'Bearer adm' } }), e)).json();
+  expect(none.events).toEqual([]);
+});
+
+test('a request id or sha with text in it, or a negative count, is dropped, not stored', () => {
+  const { event } = validate({ ...ev, req: 'hello, how are you today?', sha: 'not-a-sha', tokens: -5, cost_micro: 'lots' });
+  expect(event.req).toBeNull();
+  expect(event.sha).toBeNull();
+  expect(event.tokens).toBeNull();
+  expect(event.cost_micro).toBeNull();
+});
+
+test('tokens is a count and is accepted, while a token or key is still refused', () => {
+  expect(validate({ ...ev, tokens: 10 }).event.tokens).toBe(10);
+  expect(validate({ ...ev, token: 'abc' }).error).toMatch(/never stored/);
+  expect(validate({ ...ev, key: 'abc' }).error).toMatch(/never stored/);
+});
+
+test('a sampled normal request is accepted as its own kind', async () => {
+  const e = env();
+  expect((await post(e, 'ck', { route: '/api/ask', kind: 'sampled', why: 'normal request kept for comparison', req: 'req_77aa88bb' })).status).toBe(200);
+  expect(e.DB.raw.prepare("SELECT kind FROM traces").get().kind).toBe('sampled');
+});
+
+test('a table made before the new columns still keeps the row', async () => {
+  const e = env();
+  for (const c of ['req', 'sha', 'tokens', 'cost_micro']) e.DB.raw.exec(`ALTER TABLE traces DROP COLUMN ${c}`);
+  expect((await post(e, 'ck', { ...ev, req: 'req_8f3a91bc', sha: 'abcdef1' })).status).toBe(200);
+  const row = e.DB.raw.prepare('SELECT route, kind FROM traces').get();
+  expect(row).toEqual({ route: '/api/ask', kind: 'rerouted' });
 });

@@ -3,10 +3,10 @@ import { buildGraph } from './graph.js';
 import { codeOf, computerOf, groupBuilds } from './builds.js';
 
 import { verifyLoginToken, makeSession, readSession, mayRead } from './session.js';
-export const KINDS = ['error', 'rerouted', 'slow', 'unexpected', 'capped'];
+export const KINDS = ['error', 'rerouted', 'slow', 'unexpected', 'capped', 'sampled']; // sampled: a normal request a client chose to keep, to compare problems against
 export const KEEP_DAYS = 14;
 export const PER_MINUTE = 100; // rows a minute per app: a storm of errors cannot fill D1
-const FIELDS = ['route', 'kind', 'why', 'expected', 'actual', 'model', 'effort', 'ms', 'status', 'detail', 'lang'];
+const FIELDS = ['route', 'kind', 'why', 'expected', 'actual', 'model', 'effort', 'ms', 'status', 'detail', 'lang', 'req', 'sha', 'tokens', 'cost_micro'];
 // Anything that could carry a person's words or secrets is refused, not stored.
 const FORBIDDEN = /^(prompt|prompts|answer|messages?|content|text|key|token|secret|password|login|email|body)$/i;
 
@@ -32,6 +32,8 @@ export function appForKey(env, given) {
   return null;
 }
 
+const nonNegative = (v) => { const n = num(v); return n !== null && n >= 0 ? n : null; };
+
 // Checks one event. Returns { event } or { error }.
 export function validate(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return { error: 'send a JSON object' };
@@ -54,6 +56,11 @@ export function validate(body) {
       status: num(body.status),
       detail: cut(body.detail, 200),
       lang: /^[a-z]{2}$/i.test(String(body.lang || '')) ? String(body.lang).toLowerCase() : null,
+      // Follow one request across apps, tie a row to a release, and count what a model call cost. Ids and numbers only, never text.
+      req: /^[A-Za-z0-9_-]{8,64}$/.test(String(body.req || '')) ? String(body.req) : null,
+      sha: /^[0-9a-f]{7,40}$/i.test(String(body.sha || '')) ? String(body.sha).toLowerCase() : null,
+      tokens: nonNegative(body.tokens),
+      cost_micro: nonNegative(body.cost_micro), // millionths of a US dollar
     },
   };
 }
@@ -85,9 +92,18 @@ export async function record(env, app, e, now = new Date()) {
     await env.DB.prepare('UPDATE traces SET n = n + 1, last = ? WHERE id = ?').bind(at, same.id).run();
     return { merged: true };
   }
-  await env.DB.prepare('INSERT INTO traces (created, app, route, kind, why, expected, actual, model, effort, ms, status, detail, lang, n, last) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)')
-    .bind(at, app, e.route, e.kind, e.why, e.expected, e.actual, e.model, e.effort, e.ms, e.status, e.detail, e.lang ?? null, at)
-    .run();
+  const legacy = [at, app, e.route, e.kind, e.why, e.expected, e.actual, e.model, e.effort, e.ms, e.status, e.detail, e.lang ?? null];
+  try {
+    await env.DB.prepare('INSERT INTO traces (created, app, route, kind, why, expected, actual, model, effort, ms, status, detail, lang, req, sha, tokens, cost_micro, n, last) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)')
+      .bind(...legacy, e.req ?? null, e.sha ?? null, e.tokens ?? null, e.cost_micro ?? null, at)
+      .run();
+  } catch (err) {
+    // The table was made before req, sha, tokens and cost_micro existed (schema.sql has the ALTER lines): keep the row, drop only those four.
+    if (!/no column named|no such column/i.test(String(err?.message))) throw err;
+    await env.DB.prepare('INSERT INTO traces (created, app, route, kind, why, expected, actual, model, effort, ms, status, detail, lang, n, last) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)')
+      .bind(...legacy, at)
+      .run();
+  }
   return { merged: false };
 }
 
@@ -124,7 +140,8 @@ export async function events(request, env) {
   const args = [since];
   if (q.get('app')) { where.push('app = ?'); args.push(q.get('app')); }
   if (kind !== null) { where.push('kind = ?'); args.push(kind); }
-  const rows = await env.DB.prepare(`SELECT id, created, last, app, route, kind, why, expected, actual, model, effort, ms, status, detail, lang, n FROM traces WHERE ${where.join(' AND ')} ORDER BY id DESC LIMIT 100`).bind(...args).all();
+  if (/^[A-Za-z0-9_-]{8,64}$/.test(q.get('req') || '')) { where.push('req = ?'); args.push(q.get('req')); }
+  const rows = await env.DB.prepare(`SELECT id, created, last, app, route, kind, why, expected, actual, model, effort, ms, status, detail, lang, req, sha, tokens, cost_micro, n FROM traces WHERE ${where.join(' AND ')} ORDER BY id DESC LIMIT 100`).bind(...args).all();
   const totals = await env.DB.prepare('SELECT app, kind, SUM(n) AS events FROM traces WHERE created >= ? GROUP BY app, kind ORDER BY events DESC').bind(since).all();
   const builds = await failedBuilds(env, days, q.get('app'), now);
   return json(200, { days, builds, totals: totals.results, events: rows.results });
