@@ -5,11 +5,11 @@ Serves the org North Star: [docs/NORTH_STAR.md](https://github.com/flisk-sh/.git
 **Promise:** "A normal request writes nothing, so it fits the free tier", and the same event inside a minute is one row
 with a count. The metric is how many rows a burst of failures leaves in the table.
 
-**Measure:** `node bench/north-star.mjs` (Node 18+, no dependencies, no network, no secrets). It runs this repo's real
+**Measure:** `node docs/bench/north-star.mjs` (Node 18+, no dependencies, no network, no secrets). It runs this repo's real
 `ingest()` from `src/index.js`, 100 valid failing requests from one app in one minute, 10 distinct failures (route and
 reason) in turn, against an in-memory stand-in for the D1 table. The stand-in answers the three statements `record()`
 issues (find the same event in the last minute, bump its count, insert a row) and counts the rows. The output is
-`bench/north-star.json` (`value` rows stored, `baseline` rows a plain logger would write and the date).
+`docs/bench/north-star.json` (`value` rows stored, `baseline` rows a plain logger would write and the date).
 
 **Baseline:** a plain logger writes one row per failing request: 100. That is by definition, not a second measured
 system.
@@ -27,6 +27,6 @@ system.
 
 # The brief
 
-`node bench/brief.mjs` writes `docs/brief.json`. Sources: `src/index.js` (problem kinds), `docs/analytics-30d.json`
-(Flisk Analytics for traces.flisk.si, copied as returned), `bench/north-star.json`, a count of `test(` in `test/`, and
+`node docs/bench/brief.mjs` writes `docs/brief.json`. Sources: `src/index.js` (problem kinds), `docs/analytics-30d.json`
+(Flisk Analytics for traces.flisk.si, copied as returned), `docs/bench/north-star.json`, a count of `test(` in `test/`, and
 three live requests to https://traces.flisk.si/ (page open, post without key refused, read without login refused).

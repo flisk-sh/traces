@@ -14,13 +14,13 @@
   "why": {
     "value": 90,
     "unit": "rows not stored per 100 failing requests",
-    "source": "bench/north-star.json",
+    "source": "docs/bench/north-star.json",
     "measuredAt": "2026-11-29"
   },
   "how": {
     "value": 48,
     "unit": "tests",
-    "source": "bench/brief.mjs",
+    "source": "docs/bench/brief.mjs",
     "measuredAt": "2026-12-08"
   },
   "where": {

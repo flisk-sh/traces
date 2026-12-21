@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // North star: rows stored per 100 failing requests, through the real ingest() code of this repo.
-//   node bench/north-star.mjs
+//   node docs/bench/north-star.mjs
 // The promise (README): "a normal request writes nothing, so it fits the free tier", and the same event inside a minute
 // is one row with a count. The live ingest needs a key (401 without one), so this runs the SAME ingest() the Worker
 // runs, in Node, against an in-memory stand-in for the D1 table that answers the three statements record() issues
@@ -8,7 +8,7 @@
 // Workload: one app sends 100 failing requests in one minute, 10 distinct failures (route + reason) in turn, each one
 // valid and accepted by the per-minute limit (100). Baseline: a plain logger that writes one row per failing request = 100.
 // No network, no login, no secrets, nothing is written anywhere.
-import { ingest, resetLimits, KEEP_DAYS, PER_MINUTE } from "../src/index.js";
+import { ingest, resetLimits, KEEP_DAYS, PER_MINUTE } from "../../src/index.js";
 
 const requests = 100, distinct = 10;
 const rows = [];
