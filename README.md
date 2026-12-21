@@ -16,11 +16,11 @@ curl -X POST https://traces.flisk.si/v1/trace -H "authorization: Bearer $TRACE_K
   -d '{"route":"/api/ask","kind":"rerouted","why":"Wolf 429, OpenRouter answered","expected":"wolf","actual":"wolf:429>openrouter:ok"}'
 ```
 
-Fields: `route`, `kind` (error, rerouted, slow, unexpected, capped), `why` are required; `expected`, `actual`, `model`, `effort`, `ms`, `status`, `detail` are optional. A field that could hold a prompt, answer, key or login is refused. The same event inside a minute is one row with a count. Each app may send 100 a minute.
+Fields: `route`, `kind` (error, rerouted, slow, unexpected, capped, sampled), `why` are required; `expected`, `actual`, `model`, `effort`, `ms`, `status`, `detail`, `lang`, `req`, `sha`, `tokens`, `cost_micro` are optional. `req` is a request id the app makes up (8 to 64 letters, digits, `_` or `-`), the same in every app that handles the request, so one request can be followed across apps (`GET /api/events?req=<id>`); when a repeat is merged, the first `req` is kept. `sha` is the git commit of the sending app. `tokens` is a count and `cost_micro` is millionths of a US dollar; neither is text. A `req` or `sha` that does not match is dropped. `sampled` is a normal request an app chose to keep (say 1 in 100) so problems can be compared against it; an app that does not send it stores nothing for normal requests, as before. A field that could hold a prompt, answer, key or login is refused. The same event inside a minute is one row with a count. Each app may send 100 a minute.
 
 Read them at https://traces.flisk.si: press Sign in with GitHub (login.flisk.si). Only the logins in `ADMIN_LOGINS` may read. Scripts can use `GET /api/events?days=7&app=chat&kind=rerouted` with `Authorization: Bearer $ADMIN_KEY`.
 
-The `/api/events` response reports the effective `days` value. The default is 7 for a missing, zero, or nonnumeric value; other numeric values are clamped to 1–14. Omit `app` or `kind` to leave that filter open. An explicit `kind` must be `error`, `rerouted`, `slow`, `unexpected`, or `capped`. Other values return HTTP 400.
+The `/api/events` response reports the effective `days` value. The default is 7 for a missing, zero, or nonnumeric value; other numeric values are clamped to 1–14. Omit `app` or `kind` to leave that filter open. An explicit `kind` must be `error`, `rerouted`, `slow`, `unexpected`, `capped`, or `sampled`. Other values return HTTP 400.
 
 ## Failed builds
 
