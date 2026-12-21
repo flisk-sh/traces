@@ -354,3 +354,15 @@ test('a table made before the new columns still keeps the row', async () => {
   const row = e.DB.raw.prepare('SELECT route, kind FROM traces').get();
   expect(row).toEqual({ route: '/api/ask', kind: 'rerouted' });
 });
+
+test('the migration adds the request columns to a database that already has the table', async () => {
+  const { Database } = await import('bun:sqlite');
+  const { readFileSync } = await import('node:fs');
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  const db = new Database(':memory:');
+  db.exec(read('schema.sql'));
+  const columns = () => db.prepare("SELECT name FROM pragma_table_info('traces')").all().map((r) => r.name);
+  expect(columns()).not.toContain('req'); // a fresh database gets them from the migration too, never twice
+  db.exec(read('migrations/0001_traces_request_columns.sql'));
+  expect(columns()).toEqual(expect.arrayContaining(['req', 'sha', 'tokens', 'cost_micro']));
+});

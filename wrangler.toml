@@ -12,6 +12,7 @@ routes = [{ pattern = "traces.flisk.si", custom_domain = true }]
 binding = "DB"
 database_name = "flisk-jobs"
 database_id = "748475e4-c4d7-4d15-a4fb-688ef63e9da0"
+migrations_table = "d1_migrations_traces"
 
 # Reading the page: sign in with GitHub through login.flisk.si. Only the logins in ADMIN_LOGINS may read.
 [vars]
