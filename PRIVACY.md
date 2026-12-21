@@ -1,12 +1,14 @@
 # Privacy
 
-<!-- gel:privacy facts=8eade17c -->
+<!-- gel:privacy facts=473d48e0 -->
 
 This page says what this app stores and who it talks to. GEL wrote it from what the code does, so it only lists what the code shows.
 
 ## What is stored
 
-Not found in the code.
+The database holds these tables and fields:
+
+- `traces`: cost_micro, req, sha, tokens
 
 ## Cookies
 
@@ -34,4 +36,4 @@ Not found in the code.
 
 Questions or a request to remove your data: open an issue at https://github.com/flisk-sh/traces/issues.
 
-Last generated: 2026-12-20
+Last generated: 2026-12-21
