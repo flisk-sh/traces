@@ -2,6 +2,7 @@ import { test, expect, beforeEach } from 'bun:test';
 import { makeSession } from '../src/session.js';
 import worker, { scrub, appForKey, validate, overLimit, resetLimits, record, cleanup, KEEP_DAYS } from '../src/index.js';
 import { d1 } from './d1.js';
+import { ICON_SVG, FAVICON_ICO_BASE64, TOUCH_PNG_BASE64 } from '../src/icon.js';
 
 const env = () => ({ DB: d1(), TRACE_KEYS: 'chat:ck, inference:ik', ADMIN_KEY: 'adm' });
 const post = (e, key, body) => worker.fetch(new Request('https://t/v1/trace', { method: 'POST', headers: { authorization: `Bearer ${key}` }, body: JSON.stringify(body) }), e);
@@ -353,4 +354,19 @@ test('a table made before the new columns still keeps the row', async () => {
   expect((await post(e, 'ck', { ...ev, req: 'req_8f3a91bc', sha: 'abcdef1' })).status).toBe(200);
   const row = e.DB.raw.prepare('SELECT route, kind FROM traces').get();
   expect(row).toEqual({ route: '/api/ask', kind: 'rerouted' });
+});
+
+test('the icon is served from the delivered file, with its types', async () => {
+  const svg = await worker.fetch(new Request('https://t/icon.svg'), env());
+  expect(svg.headers.get('content-type')).toContain('image/svg+xml');
+  expect(await svg.text()).toBe(ICON_SVG);
+  const ico = await worker.fetch(new Request('https://t/favicon.ico'), env());
+  expect(ico.headers.get('content-type')).toBe('image/x-icon');
+  expect(Buffer.from(await ico.arrayBuffer()).toString('base64')).toBe(FAVICON_ICO_BASE64);
+  const touch = await worker.fetch(new Request('https://t/apple-touch-icon.png'), env());
+  expect(touch.headers.get('content-type')).toBe('image/png');
+  expect(Buffer.from(await touch.arrayBuffer()).toString('base64')).toBe(TOUCH_PNG_BASE64);
+  const html = await (await worker.fetch(new Request('https://t/'), env())).text();
+  expect(html).toContain('rel="icon" href="/icon.svg"');
+  expect(html).toContain('rel="apple-touch-icon"');
 });

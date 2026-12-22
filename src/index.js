@@ -1,4 +1,5 @@
 import { PAGE } from './page.js';
+import { ICON_SVG, FAVICON_ICO_BASE64, TOUCH_PNG_BASE64 } from './icon.js';
 import { buildGraph } from './graph.js';
 import { codeOf, computerOf, groupBuilds } from './builds.js';
 
@@ -212,14 +213,22 @@ async function pageFor(request, env) {
   return PAGE.replace('<!--LOGIN-->', login ? `<span data-flisk-login hidden>${escHtml(login)}</span>` : '');
 }
 
+const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+const ICONS = {
+  '/icon.svg': () => new Response(ICON_SVG, { headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'public, max-age=86400' } }),
+  '/favicon.ico': () => new Response(bytes(FAVICON_ICO_BASE64), { headers: { 'content-type': 'image/x-icon', 'cache-control': 'public, max-age=86400' } }),
+  '/apple-touch-icon.png': () => new Response(bytes(TOUCH_PNG_BASE64), { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } }),
+};
+
 export default {
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
+    if (ICONS[pathname] && request.method === 'GET') return ICONS[pathname]();
     if (pathname === '/v1/trace' && request.method === 'POST') return ingest(request, env, ctx);
     if (pathname.startsWith('/auth/') && request.method === 'GET') return auth(request, env);
     if (pathname === '/api/graph' && request.method === 'GET') return graph(request, env);
     if (pathname === '/api/events' && request.method === 'GET') return events(request, env);
-    if (pathname === '/' && request.method === 'GET') return new Response(await pageFor(request, env), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; script-src 'unsafe-inline' https://flisk.sh https://flisk.si; style-src 'unsafe-inline' https://flisk.si; img-src https://flisk.si data:; font-src https://flisk.si data:; connect-src 'self' https://analytics.flisk.si https://flisk.si" } });
+    if (pathname === '/' && request.method === 'GET') return new Response(await pageFor(request, env), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; script-src 'unsafe-inline' https://flisk.sh https://flisk.si; style-src 'unsafe-inline' https://flisk.si; img-src 'self' https://flisk.si data:; font-src https://flisk.si data:; connect-src 'self' https://analytics.flisk.si https://flisk.si" } });
     return json(404, { error: 'not found' });
   },
   async scheduled(_event, env) {
