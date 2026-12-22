@@ -1,6 +1,6 @@
 # Privacy
 
-<!-- gel:privacy facts=473d48e0 -->
+<!-- gel:privacy facts=9a8807c1 -->
 
 This page says what this app stores and who it talks to. GEL wrote it from what the code does, so it only lists what the code shows.
 
@@ -12,9 +12,10 @@ The database holds these tables and fields:
 
 ## Cookies
 
-The app sets these cookies: `traces_session`, `traces_state`.
+The app sets these cookies:
 
-Lifetime found in the code: 600 seconds, 7 days.
+- `traces_session`: kept for 7 days
+- `traces_state`: kept for 600 seconds
 
 ## Other services
 
@@ -36,4 +37,4 @@ Not found in the code.
 
 Questions or a request to remove your data: open an issue at https://github.com/flisk-sh/traces/issues.
 
-Last generated: 2026-12-21
+Last generated: 2026-12-22
