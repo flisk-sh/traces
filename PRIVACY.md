@@ -1,21 +1,18 @@
 # Privacy
 
-<!-- gel:privacy facts=9a8807c1 -->
+<!-- gel:privacy facts=1b6d58c5 -->
 
-This page says what this app stores and who it talks to. GEL wrote it from what the code does, so it only lists what the code shows.
+This page says what this app stores and who it talks to. GEL wrote it from what the code does, so it only lists what the code shows. Where GEL could not read a fact, the page says so.
 
 ## What is stored
 
 The database holds these tables and fields:
 
-- `traces`: cost_micro, req, sha, tokens
+- `traces`: actual, app, cost_micro, created, detail, effort, expected, id, kind, lang, last, model, ms, n, req, route, sha, status, tokens, why
 
 ## Cookies
 
-The app sets these cookies:
-
-- `__Host-flisk_traces`: keeps you signed in, for 7 days
-- `__Host-flisk_traces_state`: protects the sign-in and remembers the page to open after it, for 600 seconds
+GEL found no cookie names in the code it can read. This does not mean no cookie is set: a name built at run time is unread.
 
 ## Other services
 
@@ -27,11 +24,11 @@ The code calls or loads these hosts:
 
 ## Signing in
 
-Sign-in goes through login.flisk.si, which uses github.com (GitHub). The session cookie belongs to this site only.
+Sign-in goes through login.flisk.si (GitHub).
 
 ## What is public
 
-Not found in the code.
+GEL found nothing here in the code it can read.
 
 ## Contact
 
