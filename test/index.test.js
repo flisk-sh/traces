@@ -1,6 +1,6 @@
 import { test, expect, beforeEach } from 'bun:test';
-import { makeSession } from '../src/session.js';
-import worker, { scrub, appForKey, validate, overLimit, resetLimits, record, cleanup, KEEP_DAYS } from '../src/index.js';
+import { auth } from '../src/session.js';
+import worker, { scrub, appForKey, validate, overLimit, resetLimits, record, cleanup, KEEP_DAYS, escHtml } from '../src/index.js';
 import { d1 } from './d1.js';
 import { ICON_SVG, FAVICON_ICO_BASE64, TOUCH_PNG_BASE64 } from '../src/icon.js';
 
@@ -144,8 +144,9 @@ async function signIn(e, token) {
   const start = await worker.fetch(new Request('https://t/auth/start'), e);
   expect(start.status).toBe(302);
   expect(start.headers.get('location')).toStartWith('https://login.flisk.si/start?return=');
-  const state = /traces_state=([^;]+)/.exec(start.headers.get('set-cookie'))[1];
-  return worker.fetch(new Request(`https://t/auth/done?s=${state}&flisk_token=${token}`, { headers: { cookie: `traces_state=${state}` } }), e);
+  const back = new URL(new URL(start.headers.get('location')).searchParams.get('return'));
+  back.searchParams.set('flisk_token', token);
+  return worker.fetch(new Request(back, { headers: { cookie: start.headers.get('set-cookie').split(';')[0] } }), e);
 }
 
 test('a listed GitHub login signs in and reads, then the cookie is enough', async () => {
@@ -153,8 +154,8 @@ test('a listed GitHub login signs in and reads, then the cookie is enough', asyn
   const e = authEnv(pub);
   await post(e, 'ck', ev);
   const done = await signIn(e, token);
-  expect(done.status).toBe(303);
-  const cookie = /traces_session=[^;]+/.exec(done.headers.getSetCookie().join('\n'))[0];
+  expect(done.status).toBe(302);
+  const cookie = /__Host-flisk_traces=[^;]+/.exec(done.headers.getSetCookie().join('\n'))[0];
   const r = await worker.fetch(new Request('https://t/api/events', { headers: { cookie } }), e);
   expect(r.status).toBe(200);
   expect((await r.json()).events.length).toBe(1);
@@ -168,7 +169,7 @@ test('another login, an expired or foreign token, and a forged cookie read nothi
   expect((await signIn(authEnv(old.pub), old.token)).status).toBe(400);
   const other = await loginToken('odykyi', 'https://chat.flisk.si');
   expect((await signIn(authEnv(other.pub), other.token)).status).toBe(400);
-  const forged = 'traces_session=odykyi.9999999999.AAAA';
+  const forged = '__Host-flisk_traces=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJsb2dpbiI6Im9keWt5aSJ9.AAAA';
   expect((await worker.fetch(new Request('https://t/api/events', { headers: { cookie: forged } }), e0)).status).toBe(404);
 });
 
@@ -283,7 +284,7 @@ const getPage = async (e, cookie) => worker.fetch(new Request('https://t/', { he
 test('GET / carries the login in a hidden hook for an allowed signed-in person only', async () => {
   const { token, pub } = await loginToken('odykyi', 'https://t');
   const e = authEnv(pub);
-  const cookie = /traces_session=[^;]+/.exec((await signIn(e, token)).headers.getSetCookie().join('\n'))[0];
+  const cookie = /__Host-flisk_traces=[^;]+/.exec((await signIn(e, token)).headers.getSetCookie().join('\n'))[0];
   const r = await getPage(e, cookie);
   expect(r.headers.get('cache-control')).toBe('no-store');
   const html = await r.text();
@@ -295,7 +296,7 @@ test('GET / carries the login in a hidden hook for an allowed signed-in person o
 test('GET / has no hook when signed out, forged, or not on the allowlist', async () => {
   const { pub } = await loginToken('x', 'https://t');
   const e = authEnv(pub);
-  for (const cookie of [undefined, 'traces_session=odykyi.9999999999.AAAA']) {
+  for (const cookie of [undefined, '__Host-flisk_traces=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJsb2dpbiI6Im9keWt5aSJ9.AAAA']) {
     const html = await (await getPage(e, cookie)).text();
     expect(html).not.toContain('data-flisk-login');
     expect(html).not.toContain('<!--LOGIN-->');
@@ -303,15 +304,15 @@ test('GET / has no hook when signed out, forged, or not on the allowlist', async
   // a validly signed cookie for a login that left the allowlist
   const { token, pub: pub2 } = await loginToken('odykyi', 'https://t');
   const e2 = authEnv(pub2);
-  const cookie = /traces_session=[^;]+/.exec((await signIn(e2, token)).headers.getSetCookie().join('\n'))[0];
+  const cookie = /__Host-flisk_traces=[^;]+/.exec((await signIn(e2, token)).headers.getSetCookie().join('\n'))[0];
   expect((await (await getPage({ ...e2, ADMIN_LOGINS: 'someone' }, cookie)).text())).not.toContain('data-flisk-login');
 });
 
-test('GET / escapes the login', async () => {
+// A login name that is not letters, digits and "-" never gets a session (the shared file checks it), and the hook still escapes whatever it is given.
+test('GET / escapes the login, and a session for a name with markup is refused', async () => {
+  expect(escHtml('<b>x')).toBe('&lt;b&gt;x');
   const e = authEnv('unused');
-  e.ADMIN_LOGINS = '<b>x';
-  const set = await makeSession(e, '<b>x');
-  expect(hookOf(await (await getPage(e, set.split(';')[0])).text())).toEqual(['&lt;b&gt;x']);
+  await expect(auth.cookie({ ...e, PUBLIC_ORIGIN: 'https://t' }, { login: '<b>x', id: 7 })).rejects.toThrow('not a person');
 });
 
 test('req, sha, tokens and cost_micro are stored and can be read back by request id', async () => {

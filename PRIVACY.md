@@ -14,8 +14,8 @@ The database holds these tables and fields:
 
 The app sets these cookies:
 
-- `traces_session`: kept for 7 days
-- `traces_state`: kept for 600 seconds
+- `__Host-flisk_traces`: keeps you signed in, for 7 days
+- `__Host-flisk_traces_state`: protects the sign-in and remembers the page to open after it, for 600 seconds
 
 ## Other services
 
@@ -27,7 +27,7 @@ The code calls or loads these hosts:
 
 ## Signing in
 
-Sign-in goes through login.flisk.si (GitHub).
+Sign-in goes through login.flisk.si, which uses github.com (GitHub). The session cookie belongs to this site only.
 
 ## What is public
 

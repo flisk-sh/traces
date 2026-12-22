@@ -3,7 +3,7 @@ import { ICON_SVG, FAVICON_ICO_BASE64, TOUCH_PNG_BASE64 } from './icon.js';
 import { buildGraph } from './graph.js';
 import { codeOf, computerOf, groupBuilds } from './builds.js';
 
-import { verifyLoginToken, makeSession, readSession, mayRead } from './session.js';
+import { auth as session, readSession, mayRead, siteOf } from './session.js';
 export const KINDS = ['error', 'rerouted', 'slow', 'unexpected', 'capped', 'sampled']; // sampled: a normal request a client chose to keep, to compare problems against
 export const KEEP_DAYS = 14;
 export const PER_MINUTE = 100; // rows a minute per app: a storm of errors cannot fill D1
@@ -166,29 +166,20 @@ export async function graph(request, env) {
 // Sign-in through login.flisk.si. /auth/start sends the person there; /auth/done checks the token and sets our cookie.
 export async function auth(request, env) {
   const url = new URL(request.url);
+  const site = siteOf(env, request);
   const page = (msg, status) => new Response(`<!doctype html><meta charset="utf-8"><title>Traces sign-in</title><p>${msg} <a href="/">Back</a></p>`, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
   if (url.pathname === '/auth/start') {
-    if (!env.LOGIN_PUBLIC_KEY || !env.SESSION_SECRET) return page('Sign-in is not set up yet.', 503);
-    const state = crypto.randomUUID();
-    const back = new URL('/auth/done', url.origin);
-    back.searchParams.set('s', state);
-    const headers = new Headers({ location: `${env.LOGIN_ORIGIN || 'https://login.flisk.si'}/start?return=${encodeURIComponent(back.href)}`, 'cache-control': 'no-store' });
-    headers.append('set-cookie', `traces_state=${state}; Path=/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=600`);
-    return new Response(null, { status: 302, headers });
+    if (!session.ready(env)) return page('Sign-in is not set up yet.', 503);
+    return session.start(request, site, { next: '/' });
   }
   if (url.pathname === '/auth/done') {
-    const cookie = /(?:^|;\s*)traces_state=([^;]+)/.exec(request.headers.get('cookie') || '')?.[1] || '';
-    const st = url.searchParams.get('s') || '';
-    const who = env.LOGIN_PUBLIC_KEY && env.SESSION_SECRET && st && st === cookie ? await verifyLoginToken(url.searchParams.get('flisk_token'), env.LOGIN_PUBLIC_KEY, url.origin) : null;
-    if (!who) return page('The sign-in link expired. Start again.', 400);
-    if (!mayRead(env, who.login)) return page('This GitHub account may not read traces.', 403);
-    const headers = new Headers({ location: '/', 'cache-control': 'no-store' });
-    headers.append('set-cookie', await makeSession(env, who.login));
-    headers.append('set-cookie', 'traces_state=; Path=/auth; Max-Age=0');
-    return new Response(null, { status: 303, headers });
+    const { user, next } = session.ready(env) ? await session.done(request, site) : { user: null, next: '/' };
+    if (!user) return page('The sign-in link expired. Start again.', 400);
+    if (!mayRead(env, user.login)) return page('This GitHub account may not read traces.', 403);
+    return session.finish(site, user, next);
   }
   // /auth/signout
-  return new Response(null, { status: 303, headers: { location: '/', 'set-cookie': 'traces_session=; Path=/; Max-Age=0' } });
+  return new Response(null, { status: 303, headers: { location: '/', 'set-cookie': session.signOut(site) } });
 }
 
 let lastCleanup = 0;
@@ -206,7 +197,7 @@ export async function ingest(request, env, ctx) {
   return json(200, { ok: true, ...out });
 }
 
-const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+export const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The org bar reads the signed-in login from [data-flisk-login]. Only an allowed, signed-in person gets it; the page is no-store already.
 async function pageFor(request, env) {
   const login = await readSession(env, request);
