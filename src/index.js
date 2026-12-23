@@ -167,7 +167,7 @@ export async function graph(request, env) {
 export async function auth(request, env) {
   const url = new URL(request.url);
   const site = siteOf(env, request);
-  const page = (msg, status) => new Response(`<!doctype html><meta charset="utf-8"><title>Traces sign-in</title><link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=1"><style>body{font:400 16px/1.6 "Flisk Sans",system-ui,sans-serif}</style><p>${msg} <a href="/">Back</a></p>`, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+  const page = (msg, status) => new Response(`<!doctype html><meta charset="utf-8"><title>Traces sign-in</title><script src="https://flisk.si/assets/bar.js" defer></script><script src="https://flisk.si/assets/footer.js" defer></script><link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=1"><style>body{font:400 16px/1.6 "Flisk Sans",system-ui,sans-serif}</style><p>${msg} <a href="/">Back</a></p>`, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
   if (url.pathname === '/auth/start') {
     if (!session.ready(env)) return page('Sign-in is not set up yet.', 503);
     return session.start(request, site, { next: '/' });
