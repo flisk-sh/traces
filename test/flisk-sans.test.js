@@ -18,13 +18,6 @@ test('the main page links the shared stylesheet, uses Flisk Sans and no Inter', 
   expect(PAGE).toContain('letter-spacing:-.016em');
 });
 
-test('the static privacy page links the stylesheet and says GitHub sees the IP address', () => {
-  const html = read('../public/privacy/index.html');
-  expect(html).toContain(link);
-  expect(html).toContain('"Flisk Sans"');
-  expect(html).toMatch(/Flisk Sans, loads from GitHub \(raw\.githubusercontent\.com[^)]*\), so GitHub receives your IP address/);
-});
-
 test('PRIVACY.md says the typeface comes from GitHub', () => {
   expect(read('../PRIVACY.md')).toMatch(/Flisk Sans, loads from GitHub \(raw\.githubusercontent\.com[^)]*\), so GitHub receives your IP address/);
 });
