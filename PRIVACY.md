@@ -22,6 +22,10 @@ The code calls or loads these hosts:
 - flisk.sh (a script: flisk.sh/a.js)
 - flisk.si (a script: flisk.si/assets/bar.js)
 
+## Typeface
+
+The typeface, Flisk Sans, loads from GitHub (raw.githubusercontent.com, with its stylesheet from flisk.si), so GitHub receives your IP address.
+
 ## Signing in
 
 Sign-in goes through login.flisk.si (GitHub).

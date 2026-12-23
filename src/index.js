@@ -167,7 +167,7 @@ export async function graph(request, env) {
 export async function auth(request, env) {
   const url = new URL(request.url);
   const site = siteOf(env, request);
-  const page = (msg, status) => new Response(`<!doctype html><meta charset="utf-8"><title>Traces sign-in</title><p>${msg} <a href="/">Back</a></p>`, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+  const page = (msg, status) => new Response(`<!doctype html><meta charset="utf-8"><title>Traces sign-in</title><link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=1"><style>body{font:400 16px/1.6 "Flisk Sans",system-ui,sans-serif}</style><p>${msg} <a href="/">Back</a></p>`, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
   if (url.pathname === '/auth/start') {
     if (!session.ready(env)) return page('Sign-in is not set up yet.', 503);
     return session.start(request, site, { next: '/' });
@@ -219,7 +219,7 @@ export default {
     if (pathname.startsWith('/auth/') && request.method === 'GET') return auth(request, env);
     if (pathname === '/api/graph' && request.method === 'GET') return graph(request, env);
     if (pathname === '/api/events' && request.method === 'GET') return events(request, env);
-    if (pathname === '/' && request.method === 'GET') return new Response(await pageFor(request, env), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; script-src 'unsafe-inline' https://flisk.sh https://flisk.si; style-src 'unsafe-inline' https://flisk.si; img-src 'self' https://flisk.si data:; font-src https://flisk.si data:; connect-src 'self' https://analytics.flisk.si https://flisk.si" } });
+    if (pathname === '/' && request.method === 'GET') return new Response(await pageFor(request, env), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; script-src 'unsafe-inline' https://flisk.sh https://flisk.si; style-src 'unsafe-inline' https://flisk.si; img-src 'self' https://flisk.si data:; font-src https://raw.githubusercontent.com https://flisk.si data:; connect-src 'self' https://analytics.flisk.si https://flisk.si" } });
     return json(404, { error: 'not found' });
   },
   async scheduled(_event, env) {

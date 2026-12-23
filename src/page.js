@@ -1,13 +1,13 @@
 // One page: sign in with GitHub (login.flisk.si), see the newest problems by app and kind.
-export const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Flisk Traces</title><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+export const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Flisk Traces</title><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=1">
 <style>
 :root{--bg:#000;--card:#0a0a0b;--card2:#111113;--ink:#fff;--soft:#d6d3cc;--mute:#9a9690;--faint:#5f5c57;--line:rgba(255,255,255,.1);--line2:rgba(255,255,255,.18);--bad:#ff8a9a;--warn:#ffd27f;--ok:#4ade80;--violet:#b49cff;--holo:linear-gradient(120deg,#7fe3f5,#b49cff 50%,#ff9fd8);--mono:ui-monospace,"SF Mono","Geist Mono",Menlo,monospace;color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:300 15px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.6 "Flisk Sans",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
 body::before{content:"";position:fixed;inset:-120px -20% auto;height:560px;pointer-events:none;background:radial-gradient(ellipse 50% 45% at 30% 30%,rgba(66,92,255,.22),transparent 70%),radial-gradient(ellipse 35% 35% at 78% 20%,rgba(255,159,216,.12),transparent 70%)}
 main{position:relative;max-width:1060px;margin:0 auto;padding:40px 20px 64px}
 .kicker{font:500 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
-h1{font:200 clamp(34px,6vw,56px)/1.05 Inter,system-ui,sans-serif;letter-spacing:-.035em;margin:14px 0 12px}
+h1{font:450 clamp(34px,6vw,56px)/1.05 "Flisk Sans",system-ui,sans-serif;letter-spacing:-.016em;margin:14px 0 12px}
 h1 span{background:var(--holo);-webkit-background-clip:text;background-clip:text;color:transparent}
 p{color:var(--soft);margin:0 0 28px;max-width:38em}
 input,select,button,.btn{font:400 13px var(--mono);color:var(--soft);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 16px;text-decoration:none}
@@ -29,7 +29,7 @@ td[class^=k-]{font:500 12px var(--mono)}td[class^=k-]::before{content:"";display
 #builds{padding:0;overflow:hidden}#builds h2{padding:14px 14px 0}#builds th{background:var(--card2)}#builds td:first-child{font:inherit;color:var(--ink);white-space:normal}.up{color:var(--bad)}.down{color:var(--ok)}.narrow{display:none}
 footer{margin-top:28px;font:400 12px var(--mono);color:var(--faint)}
 .tabs{display:flex;gap:6px;margin-bottom:18px}.tabs button{background:var(--card);color:var(--soft);border:1px solid var(--line);font-weight:400}.tabs button.on{background:var(--ink);color:#000;border-color:var(--ink)}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:18px}.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}.kpi small{display:block;font:500 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}.kpi b{display:block;font:300 26px/1.3 Inter,system-ui,sans-serif;word-break:break-word}.kpi em{font:400 12px var(--mono);color:var(--mute);font-style:normal}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:18px}.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}.kpi small{display:block;font:500 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}.kpi b{display:block;font:450 26px/1.3 "Flisk Sans",system-ui,sans-serif;word-break:break-word}.kpi em{font:400 12px var(--mono);color:var(--mute);font-style:normal}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}.card h2{font:500 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin:0 0 10px}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}.lg{display:flex;flex-wrap:wrap;gap:12px;font:400 12px var(--mono);color:var(--soft);margin-bottom:8px}.lg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
 svg text{font:400 11px var(--mono);fill:var(--soft)}svg .m{fill:var(--mute)}svg{width:100%;height:auto;display:block}
