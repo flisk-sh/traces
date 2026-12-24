@@ -91,7 +91,7 @@ function hbars(id,o,colorFn,W0){W0=W0||460;
   $(id).innerHTML=rows.length?sv(W0,rows.length*28+8,out):'<span class="dim">No data</span>';
 }
 function daily(d){
-  const days=Object.keys(d.daily).sort();const dests=sortObj(d.dests).map(e=>e[0]);
+  const days=Object.keys(d.daily).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));const dests=sortObj(d.dests).map(e=>e[0]);
   $('daylg').innerHTML=dests.map(k=>'<span><i style="background:'+colorOf(k)+'"></i>'+esc(k)+' '+d.dests[k]+'</span>').join('');
   if(!days.length){$('daily').innerHTML='<span class="dim">No data</span>';return}
   const mx=Math.max(1,...days.map(x=>Object.values(d.daily[x]).reduce((a,b)=>a+b,0)));const W=900,H=220,L=36,B=26,bw=Math.min(36,(W-L)/days.length-8);let out='';
