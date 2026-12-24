@@ -31,6 +31,9 @@ test("nothing about the apps that other people deployed on Ship gets in", () => 
 test('no name, address or email is kept, and sign-in keeps only the kind of error', () => {
   expect(['GET /ana/private-project', 'POST /api/submit?q=secret', 'GET /api/users-of-ana-2', 'GET /', '* * * * *', undefined].map(routeOf)).toEqual(['/page', '/api/submit', '/api', '/', '/scheduled', '/scheduled']);
   expect(messageOf('chat', 'failed for ana@example.com at https://x.com/ana?t=1\n  at secret')).toBe('failed for <email> at <address>');
+  const start = performance.now();
+  expect(messageOf('chat', 'a'.repeat(200_000))).toHaveLength(200);
+  expect(performance.now() - start).toBeLessThan(500); // a long line without an end took seconds
   expect(messageOf('login', 'TypeError: ana typed this')).toBe('TypeError (the text is not kept for login)');
 });
 

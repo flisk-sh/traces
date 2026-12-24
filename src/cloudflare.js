@@ -42,7 +42,7 @@ export function routeOf(trigger) {
 // Sign-in and accounts: what kind of error, never its words.
 const QUIET = new Set(['login', 'account']);
 export function messageOf(app, text) {
-  const line = String(text ?? '').split('\n')[0].trim();
+  const line = String(text ?? '').slice(0, 1000).split('\n')[0].trim(); // cut first: the patterns below take long on a very long line
   if (QUIET.has(app)) return `${/\b([A-Z][A-Za-z]*Error)\b/.exec(line)?.[1] ?? 'an error'} (the text is not kept for ${app})`;
   return line.replace(/\bhttps?:\/\/\S+/g, '<address>').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '<email>').slice(0, 200) || 'an error without a text';
 }
