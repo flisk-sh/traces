@@ -15,4 +15,36 @@ export const REPOS = {
   business: 'flisk-sh/business',
 };
 
-export const repoOf = (app) => (Object.hasOwn(REPOS, app) ? REPOS[app] : null);
+// Learn reports a course step that failed as "<product>: step <id> ...", so the product is what needs the repair, not Learn
+// (flisk-sh/learn docs/adr/0018). A product that is not here stays with Learn, where a person sees it.
+export const PRODUCTS = {
+  'Actions Pin Check': 'flisk-sh/pin-check',
+  Citable: 'flisk-sh/citable',
+  'Email Domain Score': 'flisk-sh/mail-score',
+  Fleet: 'flisk-sh/fleet',
+  'Flisk Business': 'flisk-sh/business',
+  'Flisk CLI': 'flisk-sh/flisk-cli',
+  'Flisk Chat': 'flisk-sh/chat',
+  'Flisk Inference': 'flisk-sh/flisk-inference',
+  'Flisk Jobs': 'flisk-sh/jobs',
+  Grow: 'flisk-sh/grow',
+  Host: 'flisk-sh/host',
+  'Link Preview': 'flisk-sh/link-preview',
+  Pages: 'flisk-sh/pages',
+  Platform: 'flisk-sh/platform',
+  'README Diagram': 'flisk-sh/readme-diagram',
+  'README Score': 'flisk-sh/readme-score',
+  'Real Package': 'flisk-sh/real-package',
+  Search: 'flisk-sh/search',
+  Ship: 'flisk-sh/ship',
+  'Still Supported': 'flisk-sh/eol-check',
+  Studio: 'flisk-sh/studio',
+  Translate: 'flisk-sh/translate',
+  Voto: 'flisk-sh/voto',
+};
+
+export function repoOf(app, why = '') {
+  const product = app === 'learn' ? /^([A-Za-z ]{2,30}): step /.exec(why)?.[1] : undefined;
+  if (product && Object.hasOwn(PRODUCTS, product)) return PRODUCTS[product];
+  return Object.hasOwn(REPOS, app) ? REPOS[app] : null;
+}
