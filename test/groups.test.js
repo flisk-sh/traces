@@ -168,3 +168,12 @@ test('the page has a Groups tab that reads /api/groups', () => {
   expect(PAGE).toContain("fetch('/api/groups?'");
   expect(PAGE).toContain("fetch('/api/groups/state'");
 });
+
+test('a course step that failed goes to the repository of the product, not to Learn', () => {
+  const row = (app, why) => ({ app, route: '/labs/72-salon-build', kind: 'unexpected', why, detail: null, sha: 'a1b2c3d', first: '2026-12-24T16:09:55.543Z', last: '2026-12-24T16:09:55.543Z', events: 1, id: 1 });
+  const repo = (app, why) => groupRows([row(app, why)])[0].repo;
+  expect(repo('learn', 'Translate: step translate failed, a learner says')).toBe('flisk-sh/translate');
+  expect(repo('learn', 'Still Supported: step versions failed, exit 1')).toBe('flisk-sh/eol-check');
+  for (const why of ['TypeError: x is not a function', 'Build Me an App: step tool failed, exit 1', 'constructor: step x failed', 'Translate: something else']) expect(repo('learn', why)).toBe('flisk-sh/learn');
+  expect(repo('chat', 'Translate: step translate failed')).toBe('flisk-sh/chat'); // only Learn speaks for another product
+});
