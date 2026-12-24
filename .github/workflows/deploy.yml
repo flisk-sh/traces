@@ -18,6 +18,10 @@ jobs:
     uses: flisk-sh/.github/.github/workflows/deploy-worker.yml@main
     with:
       url: https://traces.flisk.si
+      # The key for Cloudflare's logs (flisk-sh/connectors ADR 0152), once flisk-sh/secrets has made it.
+      after_deploy: bun scripts/worker-secrets.mjs
+      after_deploy_secret_name: CLOUDFLARE_LOGS_TOKEN
     secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      AFTER_DEPLOY_SECRET: ${{ secrets.CLOUDFLARE_LOGS_TOKEN }}

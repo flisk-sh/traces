@@ -46,5 +46,29 @@ export const PRODUCTS = {
 export function repoOf(app, why = '') {
   const product = app === 'learn' ? /^([A-Za-z ]{2,30}): step /.exec(why)?.[1] : undefined;
   if (product && Object.hasOwn(PRODUCTS, product)) return PRODUCTS[product];
-  return Object.hasOwn(REPOS, app) ? REPOS[app] : null;
+  if (Object.hasOwn(REPOS, app)) return REPOS[app];
+  return Object.hasOwn(BY_APP, app) ? BY_APP[app] : null;
 }
+
+// Our Workers by the name they have at Cloudflare: [app, repository] (for src/cloudflare.js). flisk-ship is left out on purpose: it serves the
+// apps that other people deployed, their addresses are in its log lines, and it reports its own errors itself. A Worker that is not listed
+// still gets into Traces, under its own name and without a repository.
+const WORKERS = {
+  analytics: ['analytics', 'analytics'], citable: ['citable', 'citable'], 'eol-check': ['eol-check', 'eol-check'], fleet: ['fleet', 'fleet'],
+  'flisk-account': ['account', 'account'], 'flisk-apex-headers': ['website', 'website'], 'flisk-app-builder-mcp': ['app-builder-mcp', 'flisk-cli'],
+  'flisk-bot': ['bot', 'bot'], 'flisk-brain': ['brain', 'brain'], 'flisk-browser-site': ['browser', 'browser'], 'flisk-business': ['business', 'business'],
+  'flisk-chat': ['chat', 'chat'], 'flisk-code-site': ['code', 'code'], 'flisk-connectors': ['connectors', 'connectors'], 'flisk-control-site': ['control', 'control'],
+  'flisk-demo': ['demo', 'flisk-demo-worker'], 'flisk-discord-bot-trigger': ['discord-bot', 'flisk-cli'], 'flisk-founder': ['founder', 'founder'],
+  'flisk-founder-short': ['founder-short', 'founder'], 'flisk-games': ['games', 'games'], 'flisk-grow': ['grow', 'grow'], 'flisk-inference': ['inference', 'flisk-inference'],
+  'flisk-jobs': ['jobs', 'jobs'], 'flisk-learn': ['learn', 'learn'], 'flisk-library': ['library', 'library'], 'flisk-login': ['login', 'login'], 'flisk-maps': ['maps', 'maps'],
+  'flisk-pages-mcp': ['pages-mcp', 'pages'], 'flisk-platform': ['platform', 'platform'], 'flisk-ranker': ['ranker', 'ranker'], 'flisk-search': ['search', 'search'],
+  'flisk-si-edge': ['edge', 'flisk.si'], 'flisk-tools': ['tools', 'flisk-tools'], 'flisk-traces': ['traces', 'traces'], 'flisk-translate': ['translate', 'translate'],
+  'flisk-videos': ['videos', 'videos'], 'fliskos-site': ['os', 'fliskos'], gardener: ['gardener', 'gardener'], 'helpdock-paused': ['helpdock', 'helpdock'], host: ['host', 'host'],
+  'link-preview': ['link-preview', 'link-preview'], 'mail-score': ['mail-score', 'mail-score'], 'pages-publish': ['pages-publish', 'pages'], 'pin-check': ['pin-check', 'pin-check'],
+  'readme-diagram': ['readme-diagram', 'readme-diagram'], 'readme-score': ['readme-score', 'readme-score'], 'real-package': ['real-package', 'real-package'],
+  'run-my-agents': ['run-my-agents', 'run-my-agents'], voto: ['voto', 'voto'],
+};
+const OTHERS_APPS = new Set(['flisk-ship']);
+export const serviceIsOurs = (service) => /^[a-z][a-z0-9-]{1,39}$/.test(service) && !OTHERS_APPS.has(service);
+export const appOf = (service) => (Object.hasOwn(WORKERS, service) ? WORKERS[service][0] : service);
+const BY_APP = Object.fromEntries(Object.values(WORKERS).map(([app, repo]) => [app, `flisk-sh/${repo}`]));
