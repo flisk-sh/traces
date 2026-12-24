@@ -4,6 +4,7 @@ import { buildGraph } from './graph.js';
 import { codeOf, computerOf, groupBuilds } from './builds.js';
 import { groupRows, STATES } from './groups.js';
 
+import { jobMayRead } from './job-token.js';
 import { auth as session, readSession, mayRead, siteOf } from './session.js';
 export const KINDS = ['error', 'rerouted', 'slow', 'unexpected', 'capped', 'sampled']; // sampled: a normal request a client chose to keep, to compare problems against
 export const KEEP_DAYS = 14;
@@ -192,9 +193,10 @@ export async function loadGroups(env, { days = KEEP_DAYS, app = null, kind = nul
   return groupRows(rows.results, await decisions(env));
 }
 
-// GET /api/groups?days=14&app=chat&kind=error&state=open: the error groups. Same access as /api/events (mayReadApi).
+// GET /api/groups?days=14&app=chat&kind=error&state=open: the error groups. Same access as /api/events (mayReadApi), and
+// also one GitHub Actions job that proves itself with GitHub's own token (connectors ADR 0150). That job can read nothing else here.
 export async function groups(request, env) {
-  if (!(await mayReadApi(request, env))) return json(404, { error: 'not found' });
+  if (!(await mayReadApi(request, env)) && !(await jobMayRead(request, env))) return json(404, { error: 'not found' });
   const q = new URL(request.url).searchParams;
   const kind = q.get('kind');
   if (kind !== null && !KINDS.includes(kind)) return json(400, { error: `kind must be one of ${KINDS.join(', ')}` });
