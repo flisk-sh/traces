@@ -5,6 +5,7 @@ import { codeOf, computerOf, groupBuilds } from './builds.js';
 import { groupRows, STATES } from './groups.js';
 
 import { jobMayRead } from './job-token.js';
+import { readCloudflare } from './cloudflare.js';
 import { auth as session, readSession, mayRead, siteOf } from './session.js';
 export const KINDS = ['error', 'rerouted', 'slow', 'unexpected', 'capped', 'sampled']; // sampled: a normal request a client chose to keep, to compare problems against
 export const KEEP_DAYS = 14;
@@ -189,7 +190,7 @@ export async function loadGroups(env, { days = KEEP_DAYS, app = null, kind = nul
   const args = [since];
   if (app) { where.push('app = ?'); args.push(app); }
   if (kind) { where.push('kind = ?'); args.push(kind); }
-  const rows = await env.DB.prepare(`SELECT app, route, kind, why, detail, sha, MIN(created) AS first, MAX(last) AS last, SUM(n) AS events, MAX(id) AS id FROM traces WHERE ${where.join(' AND ')} GROUP BY app, route, kind, why, detail, sha ORDER BY events DESC LIMIT 5000`).bind(...args).all();
+  const rows = await env.DB.prepare(`SELECT app, route, kind, why, detail, sha, source, MIN(created) AS first, MAX(last) AS last, SUM(n) AS events, MAX(id) AS id FROM traces WHERE ${where.join(' AND ')} GROUP BY app, route, kind, why, detail, sha, source ORDER BY events DESC LIMIT 5000`).bind(...args).all();
   return groupRows(rows.results, await decisions(env));
 }
 
@@ -203,11 +204,12 @@ export async function groups(request, env) {
   const state = q.get('state');
   if (state !== null && !STATES.includes(state)) return json(400, { error: `state must be one of ${STATES.join(', ')}` });
   const days = Math.min(KEEP_DAYS, Math.max(1, Number(q.get('days')) || KEEP_DAYS));
+  const cloudflare = await readCloudflare(env, { scrub });
   const all = await loadGroups(env, { days, app: q.get('app') || null, kind });
   const shown = all.filter((g) => !state || g.state === state).slice(0, GROUP_LIMIT);
   const ids = [...new Set(shown.map((g) => g.sample_id))];
   const samples = ids.length ? new Map((await env.DB.prepare(`SELECT ${SAMPLE_FIELDS} FROM traces WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all()).results.map((r) => [r.id, r])) : new Map();
-  return json(200, { days, total: all.length, groups: shown.map(({ sample_id, ...g }) => ({ ...g, sample: samples.get(sample_id) ?? null })) });
+  return json(200, { days, cloudflare, total: all.length, groups: shown.map(({ sample_id, ...g }) => ({ ...g, sample: samples.get(sample_id) ?? null })) });
 }
 
 // POST /api/groups/state { id, state }: a person (or a job later) says a group is fixing, fixed, ignored, or open again. Same access as reading.

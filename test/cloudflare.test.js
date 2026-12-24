@@ -1,0 +1,84 @@
+// Errors that Cloudflare keeps (flisk-sh/connectors ADR 0152). The answers have the shape that Cloudflare documents; no text in them is real.
+import { expect, test } from 'bun:test';
+import { messageOf, readCloudflare, routeOf, rowsOf } from '../src/cloudflare.js';
+import { repoOf } from '../src/repos.js';
+import worker, { loadGroups, record, scrub } from '../src/index.js';
+import { d1 } from './d1.js';
+
+const NOW = Date.parse('2026-12-24T21:00:00Z');
+const F = ['$metadata.service', '$metadata.trigger', '$metadata.type', '$metadata.error'];
+const agg = (service, trigger, type, error, count) => ({ count, value: count, groups: F.map((key, i) => ({ key, value: [service, trigger, type, error][i] })) });
+const answer = (...aggregates) => ({ success: true, result: { calculations: [{ alias: 'count', aggregates }] } });
+const crash = [agg('flisk-ranker', 'POST /api/submit', 'cf-worker', "Cannot read properties of null (reading 'name')", 20), agg('flisk-ranker', 'POST /api/submit', 'cf-worker-event', 'POST https://ranker.flisk.si/api/submit', 20)];
+const env = () => ({ DB: d1(), CF_LOGS_TOKEN: 'cf-secret', CF_ACCOUNT_ID: 'acc' });
+const cloudflare = (body, status = 200) => { const f = async (url, init) => { f.calls.push([url, init]); return Response.json(body, { status }); }; f.calls = []; return f; };
+const quiet = () => {};
+const rows = (e) => e.DB.raw.query('SELECT app, route, kind, why, n, source, last FROM traces ORDER BY id').all();
+
+test('a crash that Cloudflare logs twice is one row, in the right repository', () => {
+  expect(rowsOf(answer(...crash))).toEqual([{ app: 'ranker', route: '/api/submit', why: "Cannot read properties of null (reading 'name')", count: 20 }]);
+  expect(repoOf('ranker')).toBe('flisk-sh/ranker');
+  expect(repoOf('app-builder-mcp')).toBe('flisk-sh/flisk-cli');
+  // Alone, the failed request counts; and an object instead of a list is the other documented shape.
+  const one = { count: 6, groups: Object.fromEntries(F.map((k, i) => [k, ['flisk-chat', 'POST /api/run', 'cf-worker-event', 'POST https://chat.flisk.si/api/run'][i]])) };
+  expect(rowsOf(answer(one))).toEqual([{ app: 'chat', route: '/api/run', why: 'a request failed, and nothing was logged about it', count: 6 }]);
+});
+
+test("nothing about the apps that other people deployed on Ship gets in", () => {
+  expect(rowsOf(answer(agg('flisk-ship', 'GET /AK', 'cf-worker-event', 'GET https://someone.app.flisk.si/AK', 46), agg('flisk-ship', 'GET /', 'cf-worker', 'their error', 3)))).toEqual([]);
+});
+
+test('no name, address or email is kept, and sign-in keeps only the kind of error', () => {
+  expect(['GET /ana/private-project', 'POST /api/submit?q=secret', 'GET /api/users-of-ana-2', 'GET /', '* * * * *', undefined].map(routeOf)).toEqual(['/page', '/api/submit', '/api', '/', '/scheduled', '/scheduled']);
+  expect(messageOf('chat', 'failed for ana@example.com at https://x.com/ana?t=1\n  at secret')).toBe('failed for <email> at <address>');
+  expect(messageOf('login', 'TypeError: ana typed this')).toBe('TypeError (the text is not kept for login)');
+});
+
+test('it asks once an hour, with the time since the last look, and only for errors', async () => {
+  const e = env(), f = cloudflare(answer(...crash));
+  expect(await readCloudflare(e, { scrub, now: NOW, fetcher: f, log: quiet })).toMatchObject({ state: 'read', added: 1 });
+  expect((await readCloudflare(e, { scrub, now: NOW + 50 * 60_000, fetcher: f, log: quiet })).state).toBe('fresh');
+  await readCloudflare(e, { scrub, now: NOW + 61 * 60_000, fetcher: f, log: quiet });
+  expect(f.calls).toHaveLength(2);
+  const [a, b] = f.calls.map(([, init]) => JSON.parse(init.body));
+  expect(b.timeframe.from).toBe(a.timeframe.to); // no gap and no overlap
+  expect(a.parameters.filters).toEqual([{ key: '$metadata.level', operation: 'eq', type: 'string', value: 'error' }]);
+  expect(f.calls[0][0]).toBe('https://api.cloudflare.com/client/v4/accounts/acc/workers/observability/telemetry/query');
+  expect(rows(e)[0]).toMatchObject({ app: 'ranker', n: 20, source: 'cloudflare' });
+});
+
+test('a failure loses no time, is not repeated at once, and never breaks the page', async () => {
+  const e = env(), lines = [];
+  for (const bad of [cloudflare({}, 403), cloudflare({ success: true, result: {} }), async () => { throw new Error('down'); }]) {
+    e.DB.raw.run('DELETE FROM trace_sources');
+    expect((await readCloudflare(e, { scrub, now: NOW, fetcher: bad, log: (...l) => lines.push(l.join(' ')) })).state).toBe('failed');
+  }
+  const f = cloudflare(answer(...crash));
+  expect((await readCloudflare(e, { scrub, now: NOW + 60_000, fetcher: f, log: quiet })).state).toBe('failed');
+  expect(f.calls).toHaveLength(0);
+  expect((await readCloudflare(e, { scrub, now: NOW + 11 * 60_000, fetcher: f, log: quiet })).state).toBe('read');
+  expect(JSON.parse(f.calls[0][1].body).timeframe.from).toBe(NOW - 5 * 60_000 - 24 * 3600_000); // still from where it stopped
+  expect(lines.join()).not.toContain('cf-secret');
+  expect((await readCloudflare({ DB: d1() }, { scrub, now: NOW })).state).toBe('off');
+});
+
+test('two readers at once ask Cloudflare once', async () => {
+  const e = env(), f = cloudflare(answer(...crash));
+  const both = await Promise.all([1, 2].map(() => readCloudflare(e, { scrub, now: NOW, fetcher: f, log: quiet })));
+  expect(both.map((r) => r.state).sort()).toEqual(['fresh', 'read']);
+  expect(rows(e)).toHaveLength(1);
+});
+
+test("an error the app sent itself is not counted twice, but a stopped Worker is news", async () => {
+  const e = env();
+  await record(e, 'chat', { route: '/api/run', kind: 'error', why: 'a request failed with 500' }, new Date(NOW - 3600_000));
+  await readCloudflare(e, { scrub, now: NOW, log: quiet, fetcher: cloudflare(answer(agg('flisk-chat', 'POST /api/run', 'cf-worker', 'Something broke', 5), agg('flisk-chat', 'POST /api/run', 'cf-worker', 'Worker exceeded CPU time limit.', 4))) });
+  expect(rows(e).filter((r) => r.source)).toMatchObject([{ why: 'Worker exceeded CPU time limit.', n: 4 }]);
+  const groups = await loadGroups(e, { now: NOW });
+  expect(groups.map((g) => [g.why, g.source])).toEqual([['Worker exceeded CPU time limit.', 'cloudflare'], ['a request failed with <n>', null]]);
+});
+
+test('the answer of /api/groups says how the look at Cloudflare went', async () => {
+  const res = await worker.fetch(new Request('https://t/api/groups', { headers: { authorization: 'Bearer adm' } }), { DB: d1(), ADMIN_KEY: 'adm' });
+  expect(await res.json()).toMatchObject({ cloudflare: { state: 'off' }, groups: [] });
+});

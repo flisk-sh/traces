@@ -111,7 +111,7 @@ test('through the real routes: a refused job token looks like an anonymous reque
     const call = (path, token, init = {}) => worker.fetch(new Request(`https://traces.flisk.si${path}`, { ...init, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' } }), env);
     const ok = await call('/api/groups?days=14', await sign(live));
     expect(ok.status).toBe(200);
-    expect(await ok.json()).toEqual({ days: 14, total: 0, groups: [] });
+    expect(await ok.json()).toEqual({ days: 14, cloudflare: { state: 'off' }, total: 0, groups: [] });
     const refused = [await call('/api/groups', await sign({ ...live, ref: 'refs/heads/x' })), await call('/api/events', await sign(live)), await call('/api/graph', await sign(live)),
       await call('/api/groups/state', await sign(live), { method: 'POST', body: JSON.stringify({ id: '0123456789abcdef', state: 'fixed' }) })];
     for (const res of refused) { expect(res.status).toBe(404); expect(await res.json()).toEqual({ error: 'not found' }); }

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 export function d1() {
   const db = new Database(':memory:');
   // The same order as a deploy: schema.sql, then migrations/.
-  for (const file of ['../schema.sql', '../migrations/0001_traces_request_columns.sql', '../migrations/0002_trace_groups.sql']) db.exec(readFileSync(new URL(file, import.meta.url), 'utf8'));
+  for (const file of ['../schema.sql', '../migrations/0001_traces_request_columns.sql', '../migrations/0002_trace_groups.sql', '../migrations/0003_cloudflare_errors.sql']) db.exec(readFileSync(new URL(file, import.meta.url), 'utf8'));
   return {
     raw: db,
     prepare: (sql) => ({

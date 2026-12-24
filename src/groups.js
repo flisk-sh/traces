@@ -55,9 +55,10 @@ export function groupRows(rows, states = new Map()) {
   for (const r of rows) {
     const f = fingerprint(r);
     let g = groups.get(f.id);
-    if (!g) groups.set(f.id, (g = { id: f.id, app: f.app, repo: repoOf(f.app, f.why), route: f.route, kind: f.kind, why: f.why, place: f.place, count: 0, first_seen: '', last_seen: '', commits: new Map(), sample_id: 0 }));
+    if (!g) groups.set(f.id, (g = { id: f.id, app: f.app, repo: repoOf(f.app, f.why), route: f.route, kind: f.kind, why: f.why, place: f.place, source: r.source ?? null, count: 0, first_seen: '', last_seen: '', commits: new Map(), sample_id: 0 }));
     const events = Number(r.events) || 0;
     g.count += events;
+    if (!r.source) g.source = null; // one row from the app itself is enough: it is not known from Cloudflare alone
     g.first_seen = earlier(g.first_seen, r.first);
     g.last_seen = later(g.last_seen, r.last);
     if (Number(r.id) > g.sample_id) g.sample_id = Number(r.id);
