@@ -16,6 +16,18 @@ curl -X POST https://traces.flisk.si/v1/trace -H "authorization: Bearer $TRACE_K
   -d '{"route":"/api/ask","kind":"rerouted","why":"Wolf 429, OpenRouter answered","expected":"wolf","actual":"wolf:429>openrouter:ok"}'
 ```
 
+A Flisk Worker needs no key ([connectors ADR 0149](https://github.com/flisk-sh/connectors/blob/main/docs/adr/0149-an-app-reports-errors-without-a-key.md)). It names itself in its `wrangler.toml`, and Cloudflare passes the name on:
+
+```toml
+[[services]]
+binding = "TRACES"
+service = "flisk-traces"
+entrypoint = "Intake"
+props = { app = "learn" }
+```
+
+`await env.TRACES.report({ route: "/api", kind: "error", why: "..." })` writes the row. The shared client `trace.js` in flisk-sh/gel does this for a whole Worker.
+
 Fields: `route`, `kind` (error, rerouted, slow, unexpected, capped, sampled), `why` are required; `expected`, `actual`, `model`, `effort`, `ms`, `status`, `detail`, `lang`, `req`, `sha`, `tokens`, `cost_micro` are optional. `req` is a request id the app makes up (8 to 64 letters, digits, `_` or `-`), the same in every app that handles the request, so one request can be followed across apps (`GET /api/events?req=<id>`); when a repeat is merged, the first `req` is kept. `sha` is the git commit of the sending app. `tokens` is a count and `cost_micro` is millionths of a US dollar; neither is text. A `req` or `sha` that does not match is dropped. `sampled` is a normal request an app chose to keep (say 1 in 100) so problems can be compared against it; an app that does not send it stores nothing for normal requests, as before. A field that could hold a prompt, answer, key or login is refused. The same event inside a minute is one row with a count. Each app may send 100 a minute.
 
 Read them at https://traces.flisk.si: press Sign in with GitHub (login.flisk.si; the session is the cookie `__Host-flisk_traces`, signed with `SESSION_SECRET`, kept for 7 days). Only the logins in `ADMIN_LOGINS` may read. Scripts can use `GET /api/events?days=7&app=chat&kind=rerouted` with `Authorization: Bearer $ADMIN_KEY`.

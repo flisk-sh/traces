@@ -183,18 +183,33 @@ export async function auth(request, env) {
 }
 
 let lastCleanup = 0;
-export async function ingest(request, env, ctx) {
-  const app = appForKey(env, (request.headers.get('authorization') || '').replace(/^Bearer /, ''));
-  if (!app) return json(401, { error: 'bad key' });
-  if (overLimit(app)) return json(429, { error: 'too many traces this minute' });
-  let body = null;
-  try { body = JSON.parse((await request.text()) || '{}'); } catch { /* falls to validate */ }
+const APP = /^[a-z][a-z0-9-]{1,39}$/;
+// One event of one known app. Returns { status, body }, the same for a key and for a binding.
+async function take(env, app, body, ctx) {
+  if (overLimit(app)) return { status: 429, body: { error: 'too many traces this minute' } };
   const v = validate(body);
-  if (v.error) return json(400, { error: v.error });
+  if (v.error) return { status: 400, body: { error: v.error } };
   const out = await record(env, app, v.event);
   const t = Date.now();
   if (t - lastCleanup > 3600000) { lastCleanup = t; const job = cleanup(env).catch(() => {}); if (ctx?.waitUntil) ctx.waitUntil(job); else await job; }
-  return json(200, { ok: true, ...out });
+  return { status: 200, body: { ok: true, ...out } };
+}
+
+export async function ingest(request, env, ctx) {
+  const app = appForKey(env, (request.headers.get('authorization') || '').replace(/^Bearer /, ''));
+  if (!app) return json(401, { error: 'bad key' });
+  let body = null;
+  try { body = JSON.parse((await request.text()) || '{}'); } catch { /* falls to validate */ }
+  const res = await take(env, app, body, ctx);
+  return json(res.status, res.body);
+}
+
+// The key-free way in (flisk-sh/connectors ADR 0149): src/worker.js calls this for a service binding. `props` comes from the calling
+// Worker's own wrangler.toml and Cloudflare vouches for it, so the app's name is read from there and never from the event.
+export async function report(env, props, event, ctx) {
+  const app = props?.app;
+  if (typeof app !== 'string' || !APP.test(app)) return { ok: false, error: 'the binding must name its app: props = { app = "<name>" }' };
+  return { ok: false, ...(await take(env, app, event, ctx)).body };
 }
 
 export const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
