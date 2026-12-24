@@ -22,6 +22,16 @@ database_id = "748475e4-c4d7-4d15-a4fb-688ef63e9da0"
 [vars]
 LOGIN_PUBLIC_KEY = "g_3cGlqaMDf4mM4Bgfv8EO6js7yW_bcSW7cOUpSwLc0"  # public half of the login Worker's key, not secret
 ADMIN_LOGINS = "odykyi"
+# GitHub Actions jobs that may read, each with its own paths (flisk-sh/connectors ADR 0150). Public ids, not secrets.
+READERS = '''[{
+  "aud": "https://traces.flisk.si",
+  "repository": "flisk-sh/gel",
+  "repository_id": "1459851765",
+  "repository_owner_id": "278132201",
+  "ref": "refs/heads/main",
+  "workflow_ref": "flisk-sh/gel/.github/workflows/trace-watch.yml@refs/heads/main",
+  "paths": ["/api/groups"]
+}]'''
 
 # Secrets: TRACE_KEY_<APP> (one secret per app, e.g. TRACE_KEY_BRAIN), TRACE_KEYS (comma list "chat:<key>,inference:<key>", one key per app), SESSION_SECRET (signs the cookie),
 # ADMIN_KEY (optional: lets scripts read /api/events with a Bearer key).

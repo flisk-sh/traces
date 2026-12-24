@@ -36,6 +36,8 @@ The `/api/events` response reports the effective `days` value. The default is 7 
 
 ## Error groups
 
+The GEL job Trace watch may also read `GET /api/groups`, and nothing else, with the token GitHub Actions gives it. There is no key: [ADR 0150](https://github.com/flisk-sh/connectors/blob/main/docs/adr/0150-gel-reads-traces-with-a-github-oidc-token.md) lists the checks, `READERS` in `wrangler.toml` lists the allowed jobs.
+
 `GET /api/groups?days=14&app=chat&kind=error&state=open` lists the errors as groups, with the same access as `/api/events`. A group is every row with the same app, route, kind, cleaned `why` (numbers, ids and durations removed) and place (`detail` without line numbers). Each group has `id` (16 hex characters, stable), `app`, `repo` (from `src/repos.js`, `null` for an app that is not listed), `route`, `kind`, `why`, `place`, `count`, `first_seen`, `last_seen`, `commits` (`sha`, `count`, `first`, `last`, oldest first), `sample` (the latest row), `state` (`open`, `fixing`, `fixed`, `ignored`) and `regressed` (marked fixed, then seen again). Groups are computed from the rows when asked; only a person's mark is stored (table `trace_groups`). `POST /api/groups/state` with `{"id": "<group id>", "state": "fixing"}` (`application/json`) sets a mark. The page has a Groups tab. Why and how: [docs/adr/0001](docs/adr/0001-error-groups-are-computed-when-they-are-read.md).
 
 ## Failed builds
