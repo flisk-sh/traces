@@ -1,6 +1,6 @@
 # Privacy
 
-<!-- gel:privacy facts=e4308305 -->
+<!-- gel:privacy facts=86109607 -->
 
 This page says what this app stores and who it talks to. GEL wrote it from what the code does, so it only lists what the code shows. Where GEL could not read a fact, the page says so.
 
@@ -8,6 +8,7 @@ This page says what this app stores and who it talks to. GEL wrote it from what 
 
 The database holds these tables and fields:
 
+- `trace_groups`: app, changed, first_seen, id, state
 - `traces`: actual, app, cost_micro, created, detail, effort, expected, id, kind, lang, last, model, ms, n, req, route, sha, status, tokens, why
 
 ## Cookies
@@ -30,10 +31,10 @@ Sign-in goes through login.flisk.si (GitHub).
 
 ## What is public
 
-GEL found nothing here in the code it can read.
+- The allowed jobs are public ids in wrangler.
 
 ## Contact
 
 Questions or a request to remove your data: open an issue at https://github.com/flisk-sh/traces/issues.
 
-Last generated: 2026-12-23
+Last generated: 2026-12-24
