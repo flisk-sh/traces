@@ -26,6 +26,10 @@ The code calls or loads these hosts:
 
 The typeface, Flisk Sans, loads from GitHub (raw.githubusercontent.com, with its stylesheet from flisk.si), so GitHub receives your IP address.
 
+## Errors that Cloudflare keeps
+
+Cloudflare runs our apps and keeps their error messages for 7 days. This app asks api.cloudflare.com for them, at most once an hour, and stores how often each message came, from which app and from which part of it. They are deleted after 14 days, like every other row. It does not ask for visits, IP addresses or browsers. Web and email addresses are cut out of a message. From the sign-in and account apps only the kind of error is stored, and nothing at all from apps that other people run on Ship. Only the owner and one job of ours can read them.
+
 ## Signing in
 
 Sign-in goes through login.flisk.si (GitHub).

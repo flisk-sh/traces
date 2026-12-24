@@ -90,19 +90,16 @@ export async function readCloudflare(env, { scrub, now = Date.now(), fetcher = f
     const from = Math.max(Date.parse(before), to - KEPT_MS);
     const res = await ask(env, from, to, fetcher);
     if (!res.ok) throw new Error(`Cloudflare answered ${res.status}`);
-    let added = 0;
     // The time of a row is the start of the look: it was seen after that. A later time could make an error look as if it came back after its fix.
     const seen = iso(from);
-    for (const r of rowsOf(await res.json())) {
-      const why = scrub(r.why);
-      // The app has told us itself: its own row says more.
-      const known = await env.DB.prepare("SELECT 1 AS yes FROM traces WHERE app = ? AND route = ? AND kind = 'error' AND source IS NULL AND last >= ? LIMIT 1").bind(r.app, r.route, seen).first();
-      if (known && !/exceeded (?:CPU|memory)/i.test(why)) continue;
-      await env.DB.prepare("INSERT INTO traces (created, app, route, kind, why, n, last, source) VALUES (?, ?, ?, 'error', ?, ?, ?, 'cloudflare')").bind(seen, r.app, r.route, why, r.count, seen).run();
-      added++;
-    }
+    const told = (await env.DB.prepare("SELECT DISTINCT app, route FROM traces WHERE kind = 'error' AND source IS NULL AND last >= ?").bind(seen).all()).results;
+    const known = new Set(told.map((r) => `${r.app} ${r.route}`));
+    // An error that the app has told us itself is left out: its own row says more. Only the app cannot tell that it was stopped.
+    const rows = rowsOf(await res.json()).map((r) => ({ ...r, why: scrub(r.why) })).filter((r) => !known.has(`${r.app} ${r.route}`) || /exceeded (?:CPU|memory)/i.test(r.why));
+    // One statement for all rows: D1 allows 50 queries in a request on the free plan, and a look that fails half way must not leave rows that the next one adds again.
+    if (rows.length) await env.DB.prepare("INSERT INTO traces (created, app, route, kind, why, n, last, source) SELECT ?1, value ->> 'app', value ->> 'route', 'error', value ->> 'why', value ->> 'count', ?1, 'cloudflare' FROM json_each(?2)").bind(seen, JSON.stringify(rows)).run();
     await env.DB.prepare('UPDATE trace_sources SET failed = NULL WHERE name = ?').bind('cloudflare').run();
-    return { state: 'read', read_to: iso(to), added };
+    return { state: 'read', read_to: iso(to), added: rows.length };
   } catch (err) {
     log('[traces] could not read Cloudflare:', String(err?.message ?? err).slice(0, 120));
     // The time is given back, so the next look covers it.

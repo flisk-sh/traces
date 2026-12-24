@@ -62,6 +62,20 @@ test('a failure loses no time, is not repeated at once, and never breaks the pag
   expect((await readCloudflare({ DB: d1() }, { scrub, now: NOW })).state).toBe('off');
 });
 
+test('a day with many errors takes no more queries than a quiet one, and a failed look leaves no rows behind', async () => {
+  const many = answer(...Array.from({ length: 150 }, (_, i) => agg(`own-app-${i}`, 'POST /api/run', 'cf-worker', `it's "broken"`, i + 1)));
+  const count = (e) => { let n = 0; const { prepare } = e.DB; e.DB.prepare = (sql) => { n++; return prepare(sql); }; return () => n; };
+  const e = env(), queries = count(e);
+  expect(await readCloudflare(e, { scrub, now: NOW, fetcher: cloudflare(many), log: quiet })).toMatchObject({ state: 'read', added: 150 });
+  expect(queries()).toBeLessThan(10); // 50 in a request on D1's free plan, and the groups need some too
+  expect(rows(e)[149]).toMatchObject({ app: 'own-app-149', route: '/api/run', why: `it's "broken"`, n: 150, source: 'cloudflare' });
+
+  const broken = env(), { prepare } = broken.DB;
+  broken.DB.prepare = (sql) => { if (sql.startsWith('INSERT INTO traces ')) throw new Error('down'); return prepare(sql); };
+  expect((await readCloudflare(broken, { scrub, now: NOW, fetcher: cloudflare(many), log: quiet })).state).toBe('failed');
+  expect(rows(broken)).toEqual([]);
+});
+
 test('two readers at once ask Cloudflare once', async () => {
   const e = env(), f = cloudflare(answer(...crash));
   const both = await Promise.all([1, 2].map(() => readCloudflare(e, { scrub, now: NOW, fetcher: f, log: quiet })));
