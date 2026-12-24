@@ -2,6 +2,7 @@ import { PAGE } from './page.js';
 import { ICON_SVG, FAVICON_ICO_BASE64, TOUCH_PNG_BASE64 } from './icon.js';
 import { buildGraph } from './graph.js';
 import { codeOf, computerOf, groupBuilds } from './builds.js';
+import { groupRows, STATES } from './groups.js';
 
 import { auth as session, readSession, mayRead, siteOf } from './session.js';
 export const KINDS = ['error', 'rerouted', 'slow', 'unexpected', 'capped', 'sampled']; // sampled: a normal request a client chose to keep, to compare problems against
@@ -126,11 +127,16 @@ async function failedBuilds(env, days, app, now) {
   return groupBuilds(rows.results, compare);
 }
 
-// GET /api/events?days=7&app=chat&kind=rerouted: a signed-in login from ADMIN_LOGINS (the page), or Authorization: Bearer <ADMIN_KEY> (scripts)
-export async function events(request, env) {
+// Who may read: a signed-in login from ADMIN_LOGINS (the page), or Authorization: Bearer <ADMIN_KEY> (scripts). One rule for every /api/ read.
+export async function mayReadApi(request, env) {
   const key = env.ADMIN_KEY || '';
   const given = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
-  if (!(key && given === key) && !(await readSession(env, request))) return json(404, { error: 'not found' });
+  return Boolean(key && given === key) || Boolean(await readSession(env, request));
+}
+
+// GET /api/events?days=7&app=chat&kind=rerouted: a signed-in login from ADMIN_LOGINS (the page), or Authorization: Bearer <ADMIN_KEY> (scripts)
+export async function events(request, env) {
+  if (!(await mayReadApi(request, env))) return json(404, { error: 'not found' });
   const q = new URL(request.url).searchParams;
   const kind = q.get('kind');
   if (kind !== null && !KINDS.includes(kind)) return json(400, { error: `kind must be one of ${KINDS.join(', ')}` });
@@ -150,9 +156,7 @@ export async function events(request, env) {
 
 // GET /api/graph?days=7&app=chat: counts of every reroute by day, reason, model, destination and language, for the Graph tab. Same access as /api/events.
 export async function graph(request, env) {
-  const key = env.ADMIN_KEY || '';
-  const given = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
-  if (!(key && given === key) && !(await readSession(env, request))) return json(404, { error: 'not found' });
+  if (!(await mayReadApi(request, env))) return json(404, { error: 'not found' });
   const q = new URL(request.url).searchParams;
   const days = Math.min(KEEP_DAYS, Math.max(1, Number(q.get('days')) || 7));
   const since = new Date(Date.now() - days * 86400000).toISOString();
@@ -161,6 +165,76 @@ export async function graph(request, env) {
   if (q.get('app')) { where.push('app = ?'); args.push(q.get('app')); }
   const rows = await env.DB.prepare(`SELECT created, kind, why, actual, detail, lang, n FROM traces WHERE ${where.join(' AND ')} ORDER BY id DESC LIMIT 5000`).bind(...args).all();
   return json(200, { days, ...buildGraph(rows.results) });
+}
+
+// What people decided about groups: id -> { state, first_seen, changed }. Empty where the table is not there yet, so reading still works.
+async function decisions(env) {
+  try {
+    const { results } = await env.DB.prepare('SELECT id, state, first_seen, changed FROM trace_groups').bind().all();
+    return new Map(results.map((r) => [r.id, r]));
+  } catch (err) {
+    if (/no such table/i.test(String(err?.message))) return new Map();
+    throw err;
+  }
+}
+
+const GROUP_LIMIT = 100;
+const SAMPLE_FIELDS = 'id, created, last, route, kind, why, expected, actual, model, effort, ms, status, detail, lang, req, sha';
+
+// The groups of the last `days` days, computed from the rows (docs/adr/0001): one read of the rows, one of the decisions, one of the sample rows.
+export async function loadGroups(env, { days = KEEP_DAYS, app = null, kind = null, now = Date.now() } = {}) {
+  const since = new Date(now - days * 86400000).toISOString();
+  const where = ['created >= ?', "kind <> 'sampled'"];
+  const args = [since];
+  if (app) { where.push('app = ?'); args.push(app); }
+  if (kind) { where.push('kind = ?'); args.push(kind); }
+  const rows = await env.DB.prepare(`SELECT app, route, kind, why, detail, sha, MIN(created) AS first, MAX(last) AS last, SUM(n) AS events, MAX(id) AS id FROM traces WHERE ${where.join(' AND ')} GROUP BY app, route, kind, why, detail, sha ORDER BY events DESC LIMIT 5000`).bind(...args).all();
+  return groupRows(rows.results, await decisions(env));
+}
+
+// GET /api/groups?days=14&app=chat&kind=error&state=open: the error groups. Same access as /api/events (mayReadApi).
+export async function groups(request, env) {
+  if (!(await mayReadApi(request, env))) return json(404, { error: 'not found' });
+  const q = new URL(request.url).searchParams;
+  const kind = q.get('kind');
+  if (kind !== null && !KINDS.includes(kind)) return json(400, { error: `kind must be one of ${KINDS.join(', ')}` });
+  const state = q.get('state');
+  if (state !== null && !STATES.includes(state)) return json(400, { error: `state must be one of ${STATES.join(', ')}` });
+  const days = Math.min(KEEP_DAYS, Math.max(1, Number(q.get('days')) || KEEP_DAYS));
+  const all = await loadGroups(env, { days, app: q.get('app') || null, kind });
+  const shown = all.filter((g) => !state || g.state === state).slice(0, GROUP_LIMIT);
+  const ids = [...new Set(shown.map((g) => g.sample_id))];
+  const samples = ids.length ? new Map((await env.DB.prepare(`SELECT ${SAMPLE_FIELDS} FROM traces WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all()).results.map((r) => [r.id, r])) : new Map();
+  return json(200, { days, total: all.length, groups: shown.map(({ sample_id, ...g }) => ({ ...g, sample: samples.get(sample_id) ?? null })) });
+}
+
+// POST /api/groups/state { id, state }: a person (or a job later) says a group is fixing, fixed, ignored, or open again. Same access as reading.
+// Only a group that has rows now, or one that already has a decision, can be marked, so the table cannot fill with made-up ids.
+export async function setGroupState(request, env) {
+  if (!(await mayReadApi(request, env))) return json(404, { error: 'not found' });
+  // A form post from another site cannot send this type without the browser asking first, which Traces never answers.
+  if (!/^application\/json\b/i.test(request.headers.get('content-type') || '')) return json(415, { error: 'send application/json' });
+  let body = null;
+  try { body = JSON.parse((await request.text()) || '{}'); } catch { /* falls through */ }
+  if (!body || typeof body.id !== 'string' || !/^[0-9a-f]{16}$/.test(body.id)) return json(400, { error: 'id must be a group id' });
+  if (!STATES.includes(body.state)) return json(400, { error: `state must be one of ${STATES.join(', ')}` });
+  const known = await decisions(env);
+  const group = (await loadGroups(env)).find((g) => g.id === body.id);
+  if (!group && !known.has(body.id)) return json(404, { error: 'no such group' });
+  if (body.state === 'open') {
+    if (known.has(body.id)) await env.DB.prepare('DELETE FROM trace_groups WHERE id = ?').bind(body.id).run();
+    return json(200, { ok: true, id: body.id, state: 'open' });
+  }
+  const at = new Date().toISOString();
+  const first = [group?.first_seen, known.get(body.id)?.first_seen].filter(Boolean).sort()[0] ?? at;
+  try {
+    await env.DB.prepare('INSERT INTO trace_groups (id, state, app, first_seen, changed) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET state = excluded.state, changed = excluded.changed, first_seen = excluded.first_seen')
+      .bind(body.id, body.state, group?.app ?? 'unknown', first, at).run();
+  } catch (err) {
+    if (/no such table/i.test(String(err?.message))) return json(503, { error: 'the trace_groups table is not there yet' });
+    throw err;
+  }
+  return json(200, { ok: true, id: body.id, state: body.state });
 }
 
 // Sign-in through login.flisk.si. /auth/start sends the person there; /auth/done checks the token and sets our cookie.
@@ -234,6 +308,8 @@ export default {
     if (pathname.startsWith('/auth/') && request.method === 'GET') return auth(request, env);
     if (pathname === '/api/graph' && request.method === 'GET') return graph(request, env);
     if (pathname === '/api/events' && request.method === 'GET') return events(request, env);
+    if (pathname === '/api/groups' && request.method === 'GET') return groups(request, env);
+    if (pathname === '/api/groups/state' && request.method === 'POST') return setGroupState(request, env);
     if (pathname === '/' && request.method === 'GET') return new Response(await pageFor(request, env), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; script-src 'unsafe-inline' https://flisk.sh https://flisk.si; style-src 'unsafe-inline' https://flisk.si; img-src 'self' https://flisk.si data:; font-src https://raw.githubusercontent.com https://flisk.si data:; connect-src 'self' https://analytics.flisk.si https://flisk.si" } });
     return json(404, { error: 'not found' });
   },

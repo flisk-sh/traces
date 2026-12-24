@@ -34,6 +34,10 @@ Read them at https://traces.flisk.si: press Sign in with GitHub (login.flisk.si;
 
 The `/api/events` response reports the effective `days` value. The default is 7 for a missing, zero, or nonnumeric value; other numeric values are clamped to 1–14. Omit `app` or `kind` to leave that filter open. An explicit `kind` must be `error`, `rerouted`, `slow`, `unexpected`, `capped`, or `sampled`. Other values return HTTP 400.
 
+## Error groups
+
+`GET /api/groups?days=14&app=chat&kind=error&state=open` lists the errors as groups, with the same access as `/api/events`. A group is every row with the same app, route, kind, cleaned `why` (numbers, ids and durations removed) and place (`detail` without line numbers). Each group has `id` (16 hex characters, stable), `app`, `repo` (from `src/repos.js`, `null` for an app that is not listed), `route`, `kind`, `why`, `place`, `count`, `first_seen`, `last_seen`, `commits` (`sha`, `count`, `first`, `last`, oldest first), `sample` (the latest row), `state` (`open`, `fixing`, `fixed`, `ignored`) and `regressed` (marked fixed, then seen again). Groups are computed from the rows when asked; only a person's mark is stored (table `trace_groups`). `POST /api/groups/state` with `{"id": "<group id>", "state": "fixing"}` (`application/json`) sets a mark. The page has a Groups tab. Why and how: [docs/adr/0001](docs/adr/0001-error-groups-are-computed-when-they-are-read.md).
+
 ## Failed builds
 
 A run that was asked to build something and failed sends one trace: `kind` is `unexpected`, `why` starts with the code and a colon, and `actual` is short fixed words such as `computer=browser steps=8/8 published=0` (`computer` is `browser`, `fleet` or `none`). A run that worked sends nothing. One exception: `build.offline_system` is also sent when the system was refused and a one-page demo was published instead (`published=1`), because the system that was asked for was not built.

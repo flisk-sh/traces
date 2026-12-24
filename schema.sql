@@ -21,3 +21,11 @@ CREATE INDEX IF NOT EXISTS traces_created ON traces (created);
 CREATE INDEX IF NOT EXISTS traces_kind ON traces (app, kind, created);
 -- Existing database, run once: ALTER TABLE traces ADD COLUMN lang TEXT;
 -- req, sha, tokens and cost_micro are added by migrations/: this file cannot add a column to a table that exists.
+-- Decisions about error groups (docs/adr/0001). A new table, so it is safe to run again; migrations/0002_trace_groups.sql holds the same.
+CREATE TABLE IF NOT EXISTS trace_groups (
+  id TEXT PRIMARY KEY,
+  state TEXT NOT NULL CHECK (state IN ('fixing', 'fixed', 'ignored')),
+  app TEXT NOT NULL,
+  first_seen TEXT NOT NULL,
+  changed TEXT NOT NULL
+);

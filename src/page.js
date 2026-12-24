@@ -38,9 +38,10 @@ svg text{font:400 11px var(--mono);fill:var(--soft)}svg .m{fill:var(--mute)}svg{
 <!--LOGIN--><div class="kicker">Flisk &middot; Traces</div><h1>Only what <span>went wrong.</span></h1><p>Errors, reroutes, slow or unexpected flows and hit caps. A normal request writes nothing. Kept 14 days.</p>
 <div class="bar"><a class="btn" id="signin" href="/auth/start">Sign in with GitHub</a><select id="app"><option value="">All apps</option></select><select id="kind"><option value="">All kinds</option><option>error</option><option>rerouted</option><option>slow</option><option>unexpected</option><option>capped</option><option>sampled</option></select><select id="days"><option value="1">Last 1 day</option><option value="7" selected>Last 7 days</option><option value="14">Last 14 days</option></select><button id="go">Refresh</button></div>
 <section class="card" id="builds" hidden><h2>Builds that failed</h2><table><thead><tr><th>Failure</th><th>Count</th><th>Trend</th><th>Computer</th><th class="hide" title="UTC">Last seen (UTC)</th></tr></thead><tbody id="buildrows"></tbody></table></section>
-<div class="tabs"><button type="button" id="tabrows" class="on">Rows</button><button type="button" id="tabgraph">Graph</button></div>
+<div class="tabs"><button type="button" id="tabrows" class="on">Rows</button><button type="button" id="tabgraph">Graph</button><button type="button" id="tabgroups">Groups</button></div>
 <div class="tot" id="tot"></div>
 <div id="graph" hidden><div class="kpis" id="kpis"></div><div class="card"><h2>Asks that were rerouted: where they went</h2><div id="tree"></div></div><div class="card"><h2>Reroutes per day</h2><div class="lg" id="daylg"></div><div id="daily"></div></div><div class="grid2"><div class="card"><h2>Why wolf did not answer</h2><div id="reasons"></div></div><div class="card"><h2>Model that answered</h2><div id="models"></div></div></div><div class="card"><h2>Request language</h2><div id="langs"></div></div></div>
+<div class="wrapt" id="groups" hidden><div id="gmsg"></div><table><thead><tr><th>State</th><th>App</th><th>What</th><th>Seen</th><th class="hide">Commits</th><th class="hide" title="UTC">First / last (UTC)</th></tr></thead><tbody id="grows"></tbody></table></div>
 <div class="wrapt" id="wrapt"><div id="msg"></div><table><thead><tr><th title="UTC">When (UTC)</th><th>App</th><th>Kind</th><th>What</th><th class="hide">Planned → happened</th><th class="hide">Took</th></tr></thead><tbody id="rows"></tbody></table></div><footer>No prompts, answers or keys are ever stored.</footer>
 </main><script>
 const $=id=>document.getElementById(id);
@@ -130,7 +131,19 @@ async function loadGraph(){
   if(!r.ok){$('kpis').innerHTML='<div class="kpi"><small>Sign in</small><b>Not allowed</b></div>';return}
   graphView(await r.json());
 }
-function setTab(t){tab=t;$('builds').hidden=!hasBuilds||t!=='rows';$('graph').hidden=t!=='graph';$('wrapt').hidden=t==='graph';$('tot').hidden=t==='graph';$('kind').hidden=t==='graph';$('tabrows').className=t==='rows'?'on':'';$('tabgraph').className=t==='graph'?'on':'';if(t==='graph')loadGraph()}
-$('tabrows').onclick=()=>setTab('rows');$('tabgraph').onclick=()=>setTab('graph');
-const again=()=>tab==='graph'?loadGraph():load();$('go').onclick=again;['app','kind','days'].forEach(i=>$(i).onchange=again);load();
+async function loadGroups(){
+  const q=new URLSearchParams({days:$('days').value});if($('app').value)q.set('app',$('app').value);
+  $('gmsg').textContent='Loading…';
+  const r=await fetch('/api/groups?'+q,{credentials:'same-origin'});
+  if(!r.ok){$('gmsg').textContent='Sign in with a GitHub account that may read traces.';$('grows').innerHTML='';return}
+  const d=await r.json();
+  $('gmsg').textContent=d.groups.length?(d.total>d.groups.length?'Showing '+d.groups.length+' of '+d.total+' groups.':''):'No errors in this time. That is the goal.';
+  $('grows').innerHTML=d.groups.map(g=>'<tr><td><select data-id="'+esc(g.id)+'" aria-label="State of this group">'+['open','fixing','fixed','ignored'].map(s=>'<option'+(s===g.state?' selected':'')+'>'+s+'</option>').join('')+'</select>'+(g.regressed?'<div class="up">came back</div>':'')+'</td><td>'+esc(g.app)+'<div class="dim">'+esc(g.repo||'no repository')+'</div></td><td>'+esc(g.why)+'<div class="dim">'+esc(g.kind)+' · '+esc(g.route)+(g.place?' · '+esc(g.place):'')+' · '+esc(g.id)+'</div></td><td>'+Number(g.count)+'</td><td class="hide dim">'+g.commits.map(c=>esc(c.sha?c.sha.slice(0,7):'unknown')+' ×'+Number(c.count)).join('<br>')+'</td><td class="hide dim">'+esc(when(g.first_seen))+'<br>'+esc(when(g.last_seen))+'</td></tr>').join('');
+}
+$('grows').onchange=async e=>{const s=e.target.closest('select');if(!s)return;
+  const r=await fetch('/api/groups/state',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({id:s.dataset.id,state:s.value})});
+  if(!r.ok)$('gmsg').textContent='The state was not saved.';else loadGroups()};
+ function setTab(t){tab=t;$('builds').hidden=!hasBuilds||t!=='rows';$('graph').hidden=t!=='graph';$('groups').hidden=t!=='groups';$('wrapt').hidden=t!=='rows';$('tot').hidden=t!=='rows';$('kind').hidden=t!=='rows';$('tabrows').className=t==='rows'?'on':'';$('tabgraph').className=t==='graph'?'on':'';$('tabgroups').className=t==='groups'?'on':'';if(t==='graph')loadGraph();if(t==='groups')loadGroups()}
+$('tabrows').onclick=()=>setTab('rows');$('tabgraph').onclick=()=>setTab('graph');$('tabgroups').onclick=()=>setTab('groups');
+const again=()=>tab==='graph'?loadGraph():tab==='groups'?loadGroups():load();$('go').onclick=again;['app','kind','days'].forEach(i=>$(i).onchange=again);load();
 </script></body></html>`;
