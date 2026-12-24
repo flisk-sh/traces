@@ -44,7 +44,7 @@ The GEL job Trace watch may also read `GET /api/groups`, and nothing else, with 
 
 Cloudflare sees errors that an app cannot send, such as a Worker it stopped. When the groups are read and the last look is more than an hour old, Traces asks Cloudflare for counts of error messages, at most once an hour, and adds them as rows with `source` = `cloudflare` ([ADR 0152](https://github.com/flisk-sh/connectors/blob/main/docs/adr/0152-traces-reads-the-errors-cloudflare-keeps.md)). An error the app sent itself is not added again. The answer of `/api/groups` has `cloudflare.state`: `off` (no key), `fresh`, `read` or `failed`. A group known only from Cloudflare has `source: "cloudflare"`.
 
-Nothing is kept about Ship, because it serves other people's apps. For sign-in and accounts only the kind of error is kept. Addresses and emails are taken out, and a path keeps only the part our own code names.
+Nothing is kept about Ship, because it serves other people's apps. For sign-in and accounts only the kind of error is kept. Addresses, emails and text in quotes are taken out, and a path keeps only the part our own code names.
 
 The key is read-only. flisk-sh/secrets makes it as `CLOUDFLARE_LOGS_TOKEN`, and the deploy puts it into the Worker after Cloudflare has answered a question with it (`scripts/worker-secrets.mjs`). Without it nothing is asked.
 

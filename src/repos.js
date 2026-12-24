@@ -19,6 +19,7 @@ export const REPOS = {
 // (flisk-sh/learn docs/adr/0018). A product that is not here stays with Learn, where a person sees it.
 export const PRODUCTS = {
   'Actions Pin Check': 'flisk-sh/pin-check',
+  'Build Me an App': 'flisk-sh/flisk-cli',
   Citable: 'flisk-sh/citable',
   'Email Domain Score': 'flisk-sh/mail-score',
   Fleet: 'flisk-sh/fleet',

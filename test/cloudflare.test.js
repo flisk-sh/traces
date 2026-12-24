@@ -31,6 +31,8 @@ test("nothing about the apps that other people deployed on Ship gets in", () => 
 test('no name, address or email is kept, and sign-in keeps only the kind of error', () => {
   expect(['GET /ana/private-project', 'POST /api/submit?q=secret', 'GET /api/users-of-ana-2', 'GET /', '* * * * *', undefined].map(routeOf)).toEqual(['/page', '/api/submit', '/api', '/', '/scheduled', '/scheduled']);
   expect(messageOf('chat', 'failed for ana@example.com at https://x.com/ana?t=1\n  at secret')).toBe('failed for <email> at <address>');
+  expect(messageOf('chat', `no plan for "a salon for Ana" in 'my secret shop' or \`two words\`, can't go on, won't (reading 'name')`)).toBe("no plan for <text> in <text> or <text>, can't go on, won't (reading 'name')");
+  expect(messageOf('chat', 'Unexpected token in "a text that never ends')).toBe('Unexpected token in <text>');
   const start = performance.now();
   expect(messageOf('chat', 'a'.repeat(200_000))).toHaveLength(200);
   expect(performance.now() - start).toBeLessThan(500); // a long line without an end took seconds
@@ -71,7 +73,7 @@ test('a day with many errors takes no more queries than a quiet one, and a faile
   const e = env(), queries = count(e);
   expect(await readCloudflare(e, { scrub, now: NOW, fetcher: cloudflare(many), log: quiet })).toMatchObject({ state: 'read', added: 150 });
   expect(queries()).toBeLessThan(10); // 50 in a request on D1's free plan, and the groups need some too
-  expect(rows(e)[149]).toMatchObject({ app: 'own-app-149', route: '/api/run', why: `it's "broken"`, n: 150, source: 'cloudflare' });
+  expect(rows(e)[149]).toMatchObject({ app: 'own-app-149', route: '/api/run', why: "it's <text>", n: 150, source: 'cloudflare' });
 
   const broken = env(), { prepare } = broken.DB;
   broken.DB.prepare = (sql) => { if (sql.startsWith('INSERT INTO traces ')) throw new Error('down'); return prepare(sql); };

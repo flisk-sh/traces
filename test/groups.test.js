@@ -174,6 +174,7 @@ test('a course step that failed goes to the repository of the product, not to Le
   const repo = (app, why) => groupRows([row(app, why)])[0].repo;
   expect(repo('learn', 'Translate: step translate failed, a learner says')).toBe('flisk-sh/translate');
   expect(repo('learn', 'Still Supported: step versions failed, exit 1')).toBe('flisk-sh/eol-check');
-  for (const why of ['TypeError: x is not a function', 'Build Me an App: step tool failed, exit 1', 'constructor: step x failed', 'Translate: something else']) expect(repo('learn', why)).toBe('flisk-sh/learn');
+  expect(repo('learn', 'Build Me an App: step tool failed, exit 1')).toBe('flisk-sh/flisk-cli');
+  for (const why of ['TypeError: x is not a function', 'No Such Product: step tool failed, exit 1', 'constructor: step x failed', 'Translate: something else']) expect(repo('learn', why)).toBe('flisk-sh/learn');
   expect(repo('chat', 'Translate: step translate failed')).toBe('flisk-sh/chat'); // only Learn speaks for another product
 });
