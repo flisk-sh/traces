@@ -226,7 +226,7 @@ export async function setGroupState(request, env) {
     return json(200, { ok: true, id: body.id, state: 'open' });
   }
   const at = new Date().toISOString();
-  const first = [group?.first_seen, known.get(body.id)?.first_seen].filter(Boolean).sort()[0] ?? at;
+  const first = [group?.first_seen, known.get(body.id)?.first_seen].filter(Boolean).reduce((a, b) => (a < b ? a : b), at);
   try {
     await env.DB.prepare('INSERT INTO trace_groups (id, state, app, first_seen, changed) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET state = excluded.state, changed = excluded.changed, first_seen = excluded.first_seen')
       .bind(body.id, body.state, group?.app ?? 'unknown', first, at).run();
