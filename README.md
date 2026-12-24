@@ -40,6 +40,14 @@ The GEL job Trace watch may also read `GET /api/groups`, and nothing else, with 
 
 `GET /api/groups?days=14&app=chat&kind=error&state=open` lists the errors as groups, with the same access as `/api/events`. A group is every row with the same app, route, kind, cleaned `why` (numbers, ids and durations removed) and place (`detail` without line numbers). Each group has `id` (16 hex characters, stable), `app`, `repo` (from `src/repos.js`, `null` for an app that is not listed), `route`, `kind`, `why`, `place`, `count`, `first_seen`, `last_seen`, `commits` (`sha`, `count`, `first`, `last`, oldest first), `sample` (the latest row), `state` (`open`, `fixing`, `fixed`, `ignored`) and `regressed` (marked fixed, then seen again). Groups are computed from the rows when asked; only a person's mark is stored (table `trace_groups`). `POST /api/groups/state` with `{"id": "<group id>", "state": "fixing"}` (`application/json`) sets a mark. The page has a Groups tab. Why and how: [docs/adr/0001](docs/adr/0001-error-groups-are-computed-when-they-are-read.md).
 
+## Errors that Cloudflare keeps
+
+Cloudflare sees errors that an app cannot send, such as a Worker it stopped. When the groups are read and the last look is more than an hour old, Traces asks Cloudflare for counts of error messages, at most once an hour, and adds them as rows with `source` = `cloudflare` ([ADR 0152](https://github.com/flisk-sh/connectors/blob/main/docs/adr/0152-traces-reads-the-errors-cloudflare-keeps.md)). An error the app sent itself is not added again. The answer of `/api/groups` has `cloudflare.state`: `off` (no key), `fresh`, `read` or `failed`. A group known only from Cloudflare has `source: "cloudflare"`.
+
+Nothing is kept about Ship, because it serves other people's apps. For sign-in and accounts only the kind of error is kept. Addresses and emails are taken out, and a path keeps only the part our own code names.
+
+The key is read-only. flisk-sh/secrets makes it as `CLOUDFLARE_LOGS_TOKEN`, and the deploy puts it into the Worker after Cloudflare has answered a question with it (`scripts/worker-secrets.mjs`). Without it nothing is asked.
+
 ## Failed builds
 
 A run that was asked to build something and failed sends one trace: `kind` is `unexpected`, `why` starts with the code and a colon, and `actual` is short fixed words such as `computer=browser steps=8/8 published=0` (`computer` is `browser`, `fleet` or `none`). A run that worked sends nothing. One exception: `build.offline_system` is also sent when the system was refused and a one-page demo was published instead (`published=1`), because the system that was asked for was not built.

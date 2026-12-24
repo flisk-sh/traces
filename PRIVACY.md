@@ -1,6 +1,6 @@
 # Privacy
 
-<!-- gel:privacy facts=86109607 -->
+<!-- gel:privacy facts=86b9cd6c -->
 
 This page says what this app stores and who it talks to. GEL wrote it from what the code does, so it only lists what the code shows. Where GEL could not read a fact, the page says so.
 
@@ -9,7 +9,8 @@ This page says what this app stores and who it talks to. GEL wrote it from what 
 The database holds these tables and fields:
 
 - `trace_groups`: app, changed, first_seen, id, state
-- `traces`: actual, app, cost_micro, created, detail, effort, expected, id, kind, lang, last, model, ms, n, req, route, sha, status, tokens, why
+- `trace_sources`: failed, name, read_to
+- `traces`: actual, app, cost_micro, created, detail, effort, expected, id, kind, lang, last, model, ms, n, req, route, sha, source, status, tokens, why
 
 ## Cookies
 

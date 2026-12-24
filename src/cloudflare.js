@@ -24,6 +24,11 @@ const query = (from, to) => ({
   },
 });
 
+/** The question itself. The deploy asks it too, before it trusts a new token (scripts/worker-secrets.mjs). */
+export const ask = (env, from, to, fetcher = fetch) => fetcher(`https://api.cloudflare.com/client/v4/accounts/${env.CF_ACCOUNT_ID}/workers/observability/telemetry/query`, {
+  method: 'POST', headers: { authorization: `Bearer ${env.CF_LOGS_TOKEN}`, 'content-type': 'application/json' }, body: JSON.stringify(query(from, to)), signal: AbortSignal.timeout(12_000),
+});
+
 // Paths hold names of people and projects. Only the start of an address that our own code serves is kept; any other is "/page".
 const OWN = new Set(['api', 'v1', 'auth', 'mcp', 'service', 'oauth', 'webhook', 'webhooks']);
 export function routeOf(trigger) {
@@ -83,9 +88,7 @@ export async function readCloudflare(env, { scrub, now = Date.now(), fetcher = f
     if (!moved) return { state: 'fresh', read_to: iso(to) };
     before = row.read_to;
     const from = Math.max(Date.parse(before), to - KEPT_MS);
-    const res = await fetcher(`https://api.cloudflare.com/client/v4/accounts/${env.CF_ACCOUNT_ID}/workers/observability/telemetry/query`, {
-      method: 'POST', headers: { authorization: `Bearer ${env.CF_LOGS_TOKEN}`, 'content-type': 'application/json' }, body: JSON.stringify(query(from, to)), signal: AbortSignal.timeout(12_000),
-    });
+    const res = await ask(env, from, to, fetcher);
     if (!res.ok) throw new Error(`Cloudflare answered ${res.status}`);
     let added = 0;
     // The time of a row is the start of the look: it was seen after that. A later time could make an error look as if it came back after its fix.
