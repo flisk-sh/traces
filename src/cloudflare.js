@@ -44,7 +44,10 @@ const QUIET = new Set(['login', 'account']);
 export function messageOf(app, text) {
   const line = String(text ?? '').slice(0, 1000).split('\n')[0].trim(); // cut first: the patterns below take long on a very long line
   if (QUIET.has(app)) return `${/\b([A-Z][A-Za-z]*Error)\b/.exec(line)?.[1] ?? 'an error'} (the text is not kept for ${app})`;
-  return line.replace(/\bhttps?:\/\/\S+/g, '<address>').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '<email>').slice(0, 200) || 'an error without a text';
+  // What stands in quotes may be what a person typed. A single word in single quotes is kept: it is mostly a name from our code (reading 'name').
+  const word = (all, inside) => (/^[\w$.-]{1,40}$/.test(inside) ? all : '<text>');
+  return line.replace(/"[^"]*(?:"|$)/g, '<text>').replace(/(?<!\w)'([^']*)'/g, word).replace(/`([^`]*)`/g, word)
+    .replace(/\bhttps?:\/\/\S+/g, '<address>').replace(/[^\s@]{1,64}@[^\s@]{1,255}/g, '<email>').slice(0, 200) || 'an error without a text';
 }
 
 // { service: 'flisk-chat', ... } from either shape that the API documents: an object, or a list of { key, value }.
