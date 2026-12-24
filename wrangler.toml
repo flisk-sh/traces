@@ -1,6 +1,6 @@
 # traces.flisk.si: Flisk Workers send a row only when a request went wrong or took an unexpected path.
 name = "flisk-traces"
-main = "src/index.js"
+main = "src/worker.js"
 compatibility_date = "2026-10-01"
 routes = [{ pattern = "traces.flisk.si", custom_domain = true }]
 
