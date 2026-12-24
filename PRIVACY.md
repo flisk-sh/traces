@@ -1,6 +1,6 @@
 # Privacy
 
-<!-- gel:privacy facts=86b9cd6c -->
+<!-- gel:privacy facts=48d7b38c -->
 
 This page says what this app stores and who it talks to. GEL wrote it from what the code does, so it only lists what the code shows. Where GEL could not read a fact, the page says so.
 
@@ -36,6 +36,7 @@ Sign-in goes through login.flisk.si (GitHub).
 
 ## What is public
 
+- Nothing that Cloudflare answers is printed, only how many kinds of error there are: this log is public.
 - The allowed jobs are public ids in wrangler.
 
 ## Contact
