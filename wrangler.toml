@@ -35,3 +35,8 @@ READERS = '''[{
 
 # Secrets: TRACE_KEY_<APP> (one secret per app, e.g. TRACE_KEY_BRAIN), TRACE_KEYS (comma list "chat:<key>,inference:<key>", one key per app), SESSION_SECRET (signs the cookie),
 # ADMIN_KEY (optional: lets scripts read /api/events with a Bearer key).
+
+# Stored logs: errors and console lines, not a record of every request (invocation_logs).
+[observability.logs]
+enabled = true
+invocation_logs = false
