@@ -3,8 +3,7 @@
 // key has no session.
 import { auth, siteOf } from './session.js';
 
-export async function isOldTab(request, env) {
-  const as = request.headers.get('x-flisk-account');
+export async function isOldTab(request, env, as = request.headers.get('x-flisk-account')) {
   const user = as ? await auth.read(request, siteOf(env, request)) : null;
   return Boolean(user) && String(user.id) !== as;
 }

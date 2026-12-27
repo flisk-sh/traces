@@ -278,7 +278,7 @@ test('the graph keeps reroutes with different destinations or languages separate
 });
 
 // The org bar (flisk.si/assets/bar.js) reads the signed-in login from [data-flisk-login]; its whole text must be the login.
-const hookOf = (html) => [...html.matchAll(/<span data-flisk-login hidden>([^<]*)<\/span>/g)].map((m) => m[1]);
+const hookOf = (html) => [...html.matchAll(/<span data-flisk-login data-flisk-as="\d+" hidden>([^<]*)<\/span>/g)].map((m) => m[1]);
 const getPage = async (e, cookie) => worker.fetch(new Request('https://t/', { headers: cookie ? { cookie } : {} }), e);
 
 test('GET / carries the login in a hidden hook for an allowed signed-in person only', async () => {
