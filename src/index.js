@@ -257,7 +257,8 @@ export async function auth(request, env) {
     if (!mayRead(env, user.login)) return page('This GitHub account may not read traces.', 403);
     return session.finish(site, user, next);
   }
-  // /auth/signout
+  // /auth/signout. A page that was opened as one account does not sign out another that was switched to later (src/old-tab.js).
+  if (await isOldTab(request, env, url.searchParams.get('as'))) return new Response(null, { status: 303, headers: { location: '/' } });
   return new Response(null, { status: 303, headers: { location: '/', 'set-cookie': session.signOut(site) } });
 }
 
@@ -293,9 +294,10 @@ export async function report(env, props, event, ctx) {
 
 export const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The org bar reads the signed-in login from [data-flisk-login]. Only an allowed, signed-in person gets it; the page is no-store already.
+// data-flisk-as is the account the page was drawn for: the bar sends it as ?as= with its Log out.
 async function pageFor(request, env) {
   const user = await readPerson(env, request);
-  return PAGE.replace('<!--LOGIN-->', user ? `<i id="me" data-id="${user.id}" hidden></i><span data-flisk-login hidden>${escHtml(user.login)}</span>` : '');
+  return PAGE.replace('<!--LOGIN-->', user ? `<i id="me" data-id="${user.id}" hidden></i><span data-flisk-login data-flisk-as="${user.id}" hidden>${escHtml(user.login)}</span>` : '');
 }
 
 const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
