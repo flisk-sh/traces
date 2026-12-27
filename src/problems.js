@@ -13,7 +13,7 @@ function quietAfter(g) {
 }
 
 /** Is there a repair, and did the error stay away since? */
-const isFixed = (g) => g.state === 'fixed' || (!g.regressed && !g.fix?.came_back
+const isFixed = (g) => g.state === 'fixed' || (g.state !== 'fixing' && !g.regressed && !g.fix?.came_back
   && (g.fix?.status === 'checking' || (g.fix?.status === 'done' && REPAIRED.has(g.fix.how)) || g.fix?.verdict === 'repaired'));
 
 /**

@@ -19,7 +19,7 @@ export function fixesOf(file) {
     fixes.set(id, {
       status: g.status, pr, how: HOWS.has(g.how) ? g.how : null, again: PR.test(g.again),
       verdict: VERDICTS.has(g.verdict) ? g.verdict : null, as: ID.test(g.as) ? g.as : null,
-      at: [g.doneAt, g.lookedAt, g.mergedAt, g.listedAt, g.since].map(time).find(Boolean) ?? null,
+      at: [g.status === 'checking' ? g.mergedAt : null, g.doneAt, g.lookedAt, g.mergedAt, g.listedAt, g.since].map(time).find(Boolean) ?? null,
     });
   }
   return fixes;

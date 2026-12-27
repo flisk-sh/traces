@@ -65,7 +65,10 @@ test("Gel's word decides the section, and a person's mark wins", () => {
   expect(withGel({ status: 'done', how: 'stopped after a merge', doneAt: ago(0.5) })).toMatchObject({ section: 'quiet', sign: 'stopped', pr: null }); // silent is not fixed
   expect(withGel({ status: 'done', how: 'fixed', pr: PR, doneAt: ago(0.5) })).toMatchObject({ section: 'fixed', sign: 'fixed', pr: PR, came_back: false });
   const marked = addFixes(addCauses(groupRows([bug], new Map([[id, { state: 'ignored', first_seen: ago(2), changed: ago(1) }]]))), fixesOf({ groups: { [id]: { status: 'open' } } }));
-  expect(problemsOf(marked, NOW)[0].section).toBe('quiet');
+  expect(problemsOf(marked, NOW)[0]).toMatchObject({ section: 'quiet', sign: 'aside' });
+  const again = addFixes(addCauses(groupRows([bug], new Map([[id, { state: 'fixing', first_seen: ago(2), changed: ago(1) }]]))), fixesOf({ groups: { [id]: { status: 'checking', pr: PR, mergedAt: ago(0.5) } } }));
+  expect(problemsOf(again, NOW)[0]).toMatchObject({ section: 'fixing', sign: 'repairing' });
+  expect(withGel({ status: 'checking', pr: PR, lookedAt: ago(9), mergedAt: ago(0.5) }).sign).toBe('watching'); // an older time beside the merge says nothing
 });
 
 test('an error seen after its fix came back', () => {
