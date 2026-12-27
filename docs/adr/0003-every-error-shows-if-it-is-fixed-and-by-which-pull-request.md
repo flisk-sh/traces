@@ -14,12 +14,13 @@ ADR 0002 went live at noon. In the evening the owner opened the Rows tab and cou
 ## Decision
 
 1. **One word for how an error stands,** made in one place (`signOf` in `src/problems.js`) and shown the same way on a problem, on each group in it and on each row: fixed, fixed and being watched, being repaired, came back, not fixed yet, needs you, free limit, answered late or by another way, stopped, set aside.
-2. **The pull request stands beside the word,** without opening anything. When the error came back, the page says that this pull request did not help.
+2. **The pull request has its own column, "Fixed by",** on Problems and on Rows, also on a phone. Where there is no pull request, the column says why in plain words. When the error came back, it says "came back" and after which pull request. (Changed the same evening: the first version put the word and the link under the text of a row, and the owner did not find them.)
 3. **"Fixed" needs a repair.** It is shown for a person's mark, for a repair that Gel followed to its merge, and for a limit whose cause we removed. An error that only went silent is "stopped, no repair known", also when something else was merged in that repository.
 4. **A merged repair is "being watched"** until Gel has seen the error stay away ([gel ADR 0081](https://github.com/flisk-sh/gel/blob/main/docs/adr/0081-an-error-from-traces-is-settled-only-when-it-stays-away.md)). An event later than an hour after the merge makes it "came back" at once.
 5. **A repair made by hand is told to Gel, not to Traces.** Gel checks on GitHub that the pull request is merged and gives it the same proof as its own. So there is one list of repairs. The pull request may be in another repository than the error.
 6. **A limit can have a repair too.** The storage of 26 December ran out because one of our own jobs read it all. `REPAIRS` in `src/limits.js` names the pull request and the time from which it counts. When the limit runs out again, the line says "came back".
-7. **Problems has a section Fixed,** and the first sentence counts it. Fixed rows are dimmed on the Rows tab, the newest row is on top, and a line says that a row stays after its repair.
+7. **Problems has a section Fixed,** and the first sentence counts it. On the Rows tab the newest row is on top, and a line says that a row stays after its repair.
+8. **Red means that nothing has fixed it.** On the Rows tab the kind of a fixed error is green, of one being repaired yellow, and of one with nothing to fix in the code grey. Before, every error was red for 14 days, so a repair changed nothing that the owner could see.
 
 ## Options
 

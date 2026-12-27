@@ -5,7 +5,7 @@ import { codeOf, computerOf, groupBuilds } from './builds.js';
 import { fingerprint, groupRows, STATES } from './groups.js';
 import { addCauses, addRepairs } from './causes.js';
 import { addFixes, readGel } from './gel.js';
-import { problemsOf, signOf } from './problems.js';
+import { problemsOf, prOf, signOf } from './problems.js';
 
 import { jobMayRead } from './job-token.js';
 import { readCloudflare } from './cloudflare.js';
@@ -159,7 +159,7 @@ export async function events(request, env) {
   const builds = await failedBuilds(env, days, q.get('app'), now);
   // How each error stands now. Always from all days, as on the first page, so that both say the same.
   const { groups: known } = await explained(env, {});
-  const stands = new Map(known.map((g) => [g.id, { sign: signOf(g, now), pr: g.fix?.pr ?? null }]));
+  const stands = new Map(known.map((g) => [g.id, { sign: signOf(g, now), pr: prOf(g) }]));
   return json(200, { days, builds, totals: totals.results, events: rows.results.map((r) => ({ ...r, now: stands.get(fingerprint(r).id) ?? null })) });
 }
 

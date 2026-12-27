@@ -12,9 +12,13 @@ function quietAfter(g) {
   return g.source === 'cloudflare' ? CLOUDFLARE_MS : QUIET_MS;
 }
 
-/** Is there a repair, and did the error stay away since? */
-const isFixed = (g) => g.state === 'fixed' || (g.state !== 'fixing' && !g.regressed && !g.fix?.came_back
-  && (g.fix?.status === 'checking' || (g.fix?.status === 'done' && REPAIRED.has(g.fix.how)) || g.fix?.verdict === 'repaired'));
+/** Does Gel's list say that its pull request repaired the error, and did the error stay away since? */
+const gelRepaired = (g) => !g.fix?.came_back
+  && (g.fix?.status === 'checking' || (g.fix?.status === 'done' && REPAIRED.has(g.fix.how)) || g.fix?.verdict === 'repaired');
+const isFixed = (g) => g.state === 'fixed' || (g.state !== 'fixing' && !g.regressed && gelRepaired(g));
+
+/** The pull request to show beside the sign. A person who marks an error fixed does not say by what, so one that is open or did not help gets no credit. */
+export const prOf = (g) => (g.state === 'fixed' && !gelRepaired(g) ? null : g.fix?.pr ?? null);
 
 /**
  * One word for how an error stands now, for its row and its problem: 'aside' (a person said so), 'fixed', 'watching' (repaired, and it has to
@@ -58,7 +62,7 @@ export function problemsOf(groups, now = Date.now()) {
   return [...byCause].map(([id, found]) => {
     const list = found.toSorted((a, b) => (b.id === id) - (a.id === id)); // the group that names the problem comes first
     const own = list.filter((g) => !(byId.has(g.fix?.as) && g.fix.as !== g.id)); // what Gel took for another group follows that one
-    const signed = list.map((g) => ({ ...g, sign: signOf(g, now) }));
+    const signed = list.map((g) => ({ ...g, sign: signOf(g, now), pr: prOf(g) }));
     const section = SECTIONS[Math.min(...(own.length ? own : list).map((g) => SECTIONS.indexOf(sectionOf(g, now))))];
     const lead = signed.find((g) => own.some((o) => o.id === g.id) && sectionOf(g, now) === section) ?? signed[0]; // the one that put it there speaks for it
     const first_seen = min(list, (g) => g.first_seen);
@@ -67,7 +71,7 @@ export function problemsOf(groups, now = Date.now()) {
       cause: list[0].cause,
       section,
       sign: lead.sign,
-      pr: lead.fix?.pr ?? null,
+      pr: lead.pr,
       apps: [...new Set(list.map((g) => g.app))].sort((a, b) => a.localeCompare(b)),
       count: sum(list, (g) => g.count),
       last_24h: sum(list, (g) => g.last_24h),

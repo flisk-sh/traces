@@ -66,6 +66,9 @@ test("Gel's word decides the section, and a person's mark wins", () => {
   expect(withGel({ status: 'done', how: 'fixed', pr: PR, doneAt: ago(0.5) })).toMatchObject({ section: 'fixed', sign: 'fixed', pr: PR, came_back: false });
   const marked = addFixes(addCauses(groupRows([bug], new Map([[id, { state: 'ignored', first_seen: ago(2), changed: ago(1) }]]))), fixesOf({ groups: { [id]: { status: 'open' } } }));
   expect(problemsOf(marked, NOW)[0]).toMatchObject({ section: 'quiet', sign: 'aside' });
+  const byHand = (fix) => problemsOf(addFixes(addCauses(groupRows([bug], new Map([[id, { state: 'fixed', first_seen: ago(2), changed: ago(0) }]]))), fixesOf({ groups: { [id]: fix } })), NOW)[0];
+  for (const fix of [{ status: 'open', again: PR }, { status: 'fixing', pr: PR }]) expect(byHand(fix)).toMatchObject({ sign: 'fixed', pr: null, groups: [{ pr: null }] }); // not credited
+  expect(byHand({ status: 'checking', pr: PR, mergedAt: ago(0.5) })).toMatchObject({ sign: 'fixed', pr: PR });
   const again = addFixes(addCauses(groupRows([bug], new Map([[id, { state: 'fixing', first_seen: ago(2), changed: ago(1) }]]))), fixesOf({ groups: { [id]: { status: 'checking', pr: PR, mergedAt: ago(0.5) } } }));
   expect(problemsOf(again, NOW)[0]).toMatchObject({ section: 'fixing', sign: 'repairing' });
   expect(withGel({ status: 'checking', pr: PR, lookedAt: ago(9), mergedAt: ago(0.5) }).sign).toBe('watching'); // an older time beside the merge says nothing
