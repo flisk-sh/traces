@@ -47,6 +47,8 @@ svg text{font:400 11px var(--mono);fill:var(--soft)}svg .m{fill:var(--mute)}svg{
 <div id="graph" hidden><div class="kpis" id="kpis"></div><div class="card"><h2>Asks that were rerouted: where they went</h2><div id="tree"></div></div><div class="card"><h2>Reroutes per day</h2><div class="lg" id="daylg"></div><div id="daily"></div></div><div class="grid2"><div class="card"><h2>Why wolf did not answer</h2><div id="reasons"></div></div><div class="card"><h2>Model that answered</h2><div id="models"></div></div></div><div class="card"><h2>Request language</h2><div id="langs"></div></div></div>
 <div class="wrapt" id="wrapt" hidden><div id="msg"></div><table><thead><tr><th title="UTC">When (UTC)</th><th>Fixed by</th><th class="hide">App</th><th class="hide">Kind</th><th>What</th><th class="hide">Planned → happened</th><th class="hide">Took</th></tr></thead><tbody id="rows"></tbody></table></div><footer>No prompts, answers or keys are ever stored.</footer>
 </main><script>
+// Signed in: hide the sign-in button and ask for the Flisk side menu (flisk.si/assets/side.js), which is for the cabinet only.
+function cabinet(){document.getElementById('signin').style.display='none';if(typeof window==='object'&&!window.fliskMenu){window.fliskMenu={};dispatchEvent(new Event('flisk:menu'))}}
 const $=id=>document.getElementById(id);
 // The account this page was drawn for (src/old-tab.js).
 const me=$('me')?.dataset?.id,ME=me?{'x-flisk-account':me}:{},SWITCHED='You switched to another account in another tab. Reload this page.';$('switch').hidden=!me;
@@ -92,7 +94,7 @@ async function load(){
   const d=await r.json();
   if(request!==rowsRequest)return;
   $('wrapt').querySelector('table').style.display='';
-  $('signin').style.display='none';
+  cabinet();
   showBuilds(d.builds);
   appList([...new Set(d.totals.map(t=>t.app))]);
   $('tot').innerHTML=d.totals.map(t=>'<button type="button" class="'+(t.app===$('app').value&&t.kind===$('kind').value?'on':'')+'" data-app="'+esc(t.app)+'" data-kind="'+esc(t.kind)+'" title="Show only this">'+esc(t.app)+' · '+esc(t.kind)+' · '+t.events+'</button>').join('')||'';
@@ -187,7 +189,7 @@ async function loadProblems(){
   if(!r.ok){$('sum').textContent=r.status===409?SWITCHED:r.status===404?'Sign in with a GitHub account that may read traces.':'Traces could not read the problems. Try again.';$('pnote').textContent='';$('plist').innerHTML='';return}
   const d=await r.json();
   if(request!==problemsRequest)return;
-  $('signin').style.display='none';appList(d.apps);showProblems(d);
+  cabinet();appList(d.apps);showProblems(d);
 }
 $('plist').onchange=async e=>{const s=e.target.closest('select');if(!s)return;
   const r=await fetch('/api/groups/state',{method:'POST',credentials:'same-origin',headers:{...ME,'content-type':'application/json'},body:JSON.stringify({id:s.dataset.id,state:s.value})});
