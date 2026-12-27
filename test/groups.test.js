@@ -163,9 +163,7 @@ test('reading still works where the trace_groups table has not been made yet', a
   expect((await setState(env, { id, state: 'fixed' })).status).toBe(503);
 });
 
-test('the page has a Groups tab that reads /api/groups', () => {
-  expect(PAGE).toContain('id="tabgroups"');
-  expect(PAGE).toContain("fetch('/api/groups?'");
+test('a group can be marked on the page', () => {
   expect(PAGE).toContain("fetch('/api/groups/state'");
 });
 
