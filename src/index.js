@@ -188,12 +188,10 @@ const GROUP_LIMIT = 100;
 const SAMPLE_FIELDS = 'id, created, last, route, kind, why, expected, actual, model, effort, ms, status, detail, lang, req, sha';
 
 // The groups of the last `days` days, computed from the rows (docs/adr/0001): one read of the rows, one of the decisions, one of the sample rows.
-export async function loadGroups(env, { days = KEEP_DAYS, app = null, kind = null, now = Date.now() } = {}) {
+export async function loadGroups(env, { days = KEEP_DAYS, now = Date.now() } = {}) {
   const since = new Date(now - days * 86400000).toISOString();
   const where = ['created >= ?', "kind <> 'sampled'"];
   const args = [new Date(now - 86400000).toISOString(), since];
-  if (app) { where.push('app = ?'); args.push(app); }
-  if (kind) { where.push('kind = ?'); args.push(kind); }
   const rows = await env.DB.prepare(`SELECT app, route, kind, why, detail, sha, source, MIN(created) AS first, MAX(last) AS last, SUM(n) AS events, SUM(CASE WHEN last >= ? THEN n ELSE 0 END) AS recent, MAX(id) AS id FROM traces WHERE ${where.join(' AND ')} GROUP BY app, route, kind, why, detail, sha, source ORDER BY events DESC LIMIT 5000`).bind(...args).all();
   return groupRows(rows.results, await decisions(env));
 }
@@ -206,10 +204,12 @@ async function withSamples(env, list) {
   return list.map(({ sample_id, ...g }) => ({ ...g, sample: samples.get(sample_id) ?? null }));
 }
 
-// Groups with what stands behind them and what Gel does about them (docs/adr/0002).
-async function explained(env, filter) {
-  const [all, gel] = await Promise.all([loadGroups(env, filter), readGel(env)]);
-  return { groups: addFixes(addCauses(all), gel.fixes), gel: { state: gel.state, at: gel.at } };
+// Groups with what stands behind them and what Gel does about them (docs/adr/0002). A cause can be in several apps, so it is found over all
+// of them, and the app and the kind are chosen after that.
+async function explained(env, { days, app, kind = null }) {
+  const [all, gel] = await Promise.all([loadGroups(env, { days }), readGel(env)]);
+  const groups = addFixes(addCauses(all), gel.fixes).filter((g) => (!app || g.app === app) && (!kind || g.kind === kind));
+  return { groups, apps: [...new Set(all.map((g) => g.app))].sort((a, b) => a.localeCompare(b)), gel: { state: gel.state, at: gel.at } };
 }
 
 // GET /api/problems?app=chat: the first page, one line for each cause over all days that are kept. For a signed-in person or ADMIN_KEY.
@@ -218,10 +218,8 @@ export async function problems(request, env) {
   if (!(await mayReadApi(request, env))) return json(404, { error: 'not found' });
   const app = new URL(request.url).searchParams.get('app');
   const cloudflare = await readCloudflare(env, { scrub });
-  const { groups: all, gel } = await explained(env, {});
-  // Causes are found over all apps first; the app is chosen after that.
-  const shown = await withSamples(env, app ? all.filter((g) => g.app === app) : all);
-  return json(200, { days: KEEP_DAYS, cloudflare, gel, apps: [...new Set(all.map((g) => g.app))].sort((a, b) => a.localeCompare(b)), problems: problemsOf(shown) });
+  const { groups: all, apps, gel } = await explained(env, { app });
+  return json(200, { days: KEEP_DAYS, cloudflare, gel, apps, problems: problemsOf(await withSamples(env, all)) });
 }
 
 // GET /api/groups?days=14&app=chat&kind=error&state=open: the error groups. Same access as /api/events (mayReadApi), and

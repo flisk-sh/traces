@@ -102,6 +102,10 @@ test('an app that knows only "a request failed with 500" does not hide what Clou
   await record(e, 'learn', { route: '/api/certificate', kind: 'error', why: 'a request failed with 500' }, new Date(NOW - 3600_000));
   await readCloudflare(e, { scrub, now: NOW, log: quiet, fetcher: cloudflare(answer(agg('flisk-learn', 'GET /api/certificate', 'cf-worker', 'Error: the certificate has no name', 5))) });
   expect(rows(e).filter((r) => r.source)).toMatchObject([{ why: 'Error: the certificate has no name', n: 5 }]);
+  const quietApp = env(); // Cloudflare knows no more than the app: nothing is added
+  await record(quietApp, 'learn', { route: '/api/certificate', kind: 'error', why: 'a request failed with 500' }, new Date(NOW - 3600_000));
+  await readCloudflare(quietApp, { scrub, now: NOW, log: quiet, fetcher: cloudflare(answer(agg('flisk-learn', 'GET /api/certificate', 'cf-worker-event', '', 5))) });
+  expect(rows(quietApp).filter((r) => r.source)).toEqual([]);
 });
 
 test('a line of a stack is not taken for the message', () => {

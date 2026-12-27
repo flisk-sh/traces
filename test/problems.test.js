@@ -72,18 +72,27 @@ test('an error seen after its fix came back', () => {
   expect(withGel({ status: 'open', again: PR })).toMatchObject({ section: 'broken', came_back: true, groups: [{ fix: { pr: PR } }] });
 });
 
+test('a new repair of an error that came back is a repair, not a failure', () => {
+  const again = 'https://github.com/flisk-sh/chat/pull/6';
+  expect(withGel({ status: 'fixing', pr: PR, again })).toMatchObject({ section: 'fixing', came_back: false, groups: [{ fix: { pr: PR } }] });
+  expect(withGel({ status: 'done', how: 'fixed', pr: PR, again, doneAt: ago(0.5) })).toMatchObject({ section: 'quiet', came_back: false });
+});
+
 test('a group that Gel found to be another one stands under that one', () => {
   const other = row('learn', 'RangeError: too many labs');
   const as = fingerprint(other).id;
   const [p, ...rest] = problemsOf(addFixes(groupsOf(bug, other), fixesOf({ groups: { [id]: { status: 'looked', verdict: 'same', as } } })), NOW);
   expect(rest).toEqual([]);
   expect(p).toMatchObject({ id: as, apps: ['chat', 'learn'], groups: [{ id: as }, { id }] });
+  const repairing = fixesOf({ groups: { [id]: { status: 'looked', verdict: 'same', as }, [as]: { status: 'fixing', pr: PR } } });
+  expect(problemsOf(addFixes(groupsOf(bug, other), repairing), NOW)).toMatchObject([{ id: as, section: 'fixing' }]);
 });
 
 test('what stopped a day ago is quiet, a course report stays for three days, and new means new', () => {
   const old = { first: ago(40), last: ago(30), recent: 0 };
   expect(problemsOf(groupsOf(row('chat', 'gone', old)), NOW)[0]).toMatchObject({ section: 'quiet', is_new: false });
   expect(problemsOf(groupsOf(row('learn', 'Translate: step x failed, a learner says', { ...old, kind: 'unexpected' })), NOW)[0].section).toBe('broken');
+  expect(problemsOf(groupsOf(row('chat', 'crash', { ...old, source: 'cloudflare' })), NOW)[0].section).toBe('broken'); // its time is the start of a look
   expect(problemsOf(groupsOf(bug), NOW)[0].is_new).toBe(true);
 });
 
@@ -111,6 +120,7 @@ test('GET /api/problems: the same sign-in as the rest, more than 100 groups, and
   expect(all.problems.every((p) => p.groups.every((g) => g.sample?.why && g.last_24h === 1))).toBe(true);
   const learn = await (await get('/api/problems?app=learn')).json();
   expect(learn.problems).toMatchObject([{ cause: { type: 'shared' }, apps: ['learn'] }]);
+  expect((await (await get('/api/groups?app=learn')).json()).groups).toMatchObject([{ cause: { type: 'shared' } }]);
   const { groups } = await (await get('/api/groups?kind=error')).json();
   expect(groups).toHaveLength(100);
   expect(groups[0]).toMatchObject({ state: 'open', regressed: false, impact: 'failed', fix: null });

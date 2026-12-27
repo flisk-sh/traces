@@ -46,5 +46,5 @@ const over = (fix) => fix.status === 'done' || (fix.status === 'looked' && fix.v
 export const addFixes = (groups, fixes) => groups.map((g) => {
   const { again, ...fix } = fixes.get(g.id) ?? {};
   if (!fix.status) return { ...g, fix: null };
-  return { ...g, fix: { ...fix, came_back: again || (over(fix) && Boolean(fix.at) && g.last_seen > fix.at) } };
+  return { ...g, fix: { ...fix, came_back: (again && fix.status === 'open') || (over(fix) && Boolean(fix.at) && g.last_seen > fix.at) } };
 });

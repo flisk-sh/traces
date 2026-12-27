@@ -65,7 +65,7 @@ function showBuilds(b){
   if(!b){$('buildrows').innerHTML='';return}
   $('buildrows').innerHTML=b.groups.map(g=>'<tr><td>'+esc(Object.hasOwn(BUILD,g.code)?BUILD[g.code]:'Build failed')+'<div class="dim">'+esc(g.code)+'<span class="narrow"> · last '+esc(when(g.last))+'</span></div></td><td>'+Number(g.count)+'</td><td>'+trend(g)+'</td><td>'+esc(Object.entries(g.computers).map(c=>c[0]+' '+c[1]).join(' · '))+'</td><td class="hide dim">'+esc(when(g.last))+'</td></tr>').join('')||'<tr><td colspan="5" class="dim">No failed builds recorded in this time.</td></tr>';
 }
-function appList(apps){const cur=$('app').value;$('app').innerHTML='<option value="">All apps</option>'+apps.map(a=>'<option'+(a===cur?' selected':'')+'>'+esc(a)+'</option>').join('')}
+function appList(apps){const cur=$('app').value;if(cur&&!apps.includes(cur))apps=[...apps,cur];$('app').innerHTML='<option value="">All apps</option>'+apps.map(a=>'<option'+(a===cur?' selected':'')+'>'+esc(a)+'</option>').join('')}
 async function load(){
   const request=++rowsRequest;
   const q=new URLSearchParams({days:$('days').value});if($('app').value)q.set('app',$('app').value);if($('kind').value)q.set('kind',$('kind').value);

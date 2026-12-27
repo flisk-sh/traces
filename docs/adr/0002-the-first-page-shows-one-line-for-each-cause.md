@@ -25,7 +25,7 @@ On 2026-12-27 the owner copied the rows of the page into a chat and asked to hav
 5. **Traces reads what Gel does; Gel does not write here.** Trace watch publishes a status for each group id in a public file on gel's branch `trace-watch`. Traces reads it at most once in five minutes in each place that Cloudflare answers from, checks every field, and shows it as `fix`. A file that cannot be read changes nothing, and the page says so.
 6. **Gel's word is never copied into `state`.** `state` is a person's mark, and Trace watch skips a group whose `state` is not `open`. Copying would make Gel stop looking at the groups that it is repairing.
 7. **"Repaired" is said only when Gel says fixed.** An error that went silent is "stopped". An error seen after its repair "came back" and stands among those that need one.
-8. **Stopped means not seen for a day.** A step of a course is reported once, so it stays for three days.
+8. **Stopped means not seen for a day.** A step of a course is reported once, so it stays for three days. A row from Cloudflare has the time when the look began, so it stays for two.
 9. **The status is counted.** `statuses` holds the events for each HTTP status that the sentence leaves out.
 10. **Cloudflare's message is kept beside an app that knew only the status,** and a line of a stack is not taken for a message.
 11. **Nothing that exists changes its meaning.** Group ids, `state`, the order and the limit of 100 in `GET /api/groups` stay, and so does the one job that may read it. All new fields are added beside the old ones. `GET /api/problems` is new, for a signed-in person or `ADMIN_KEY`.
