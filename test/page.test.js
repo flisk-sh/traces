@@ -82,7 +82,7 @@ test('the page opens on the problems and says how many need a repair', async () 
   expect(urls).toEqual(['/api/problems?']);
   expect(element('sum').textContent).toBe('1 problem is not fixed yet. 1 is being repaired. 1 is fixed.');
   const html = element('plist').innerHTML;
-  for (const part of ['Not fixed yet', '>new<', '>✕ not fixed yet<', '>↻ being repaired<', '>✓ fixed, being watched<', `href="${pr}"`, 'chat #7', 'https://github.com/flisk-sh/chat/commit/abcdef1']) expect(html).toContain(part);
+  for (const part of ['Not fixed yet', '>new<', '>Fixed by<', '>✕ no fix yet<', '>↻ chat #7<', '>being repaired<', '>✓ chat #7<', '>fixed, being watched<', `href="${pr}"`, 'https://github.com/flisk-sh/chat/commit/abcdef1']) expect(html).toContain(part);
   expect(element('rows').innerHTML).toBe('');
 });
 
@@ -96,7 +96,7 @@ test('an error that stopped after a merge is not called repaired, and what an ap
   const fix = { status: 'done', how: 'stopped after a merge', pr: null, came_back: false };
   const { element } = await problemsPage(answer([problem(group({ fix, sign: 'stopped', sample: { why: '<img src=x>', route: '/', detail: '<b>' } }), { section: 'quiet', sign: 'stopped' })]));
   const html = element('plist').innerHTML;
-  expect(html).toContain('>stopped, no repair known<');
+  expect(html).toContain('>no fix known<');
   expect(html).not.toContain('✓');
   expect(html).toContain('&lt;img src=x&gt;');
   expect(html).not.toContain('<b>');
@@ -107,14 +107,22 @@ test('signed out and a server error are told apart', async () => {
   expect((await problemsPage({ ok: false, status: 500 })).element('sum').textContent).toContain('Try again');
 });
 
-test('a row shows the sign and the pull request of its error', async () => {
+test('a row has a column with the pull request that fixed it, and only what is not fixed is red', async () => {
   const { element, initial, requests } = rowsPage();
   const e = rows('error').events[0], pr = 'https://github.com/flisk-sh/chat/pull/7';
   requests[0].respond({ ok: true, json: async () => ({ totals: [], events: [{ ...e, now: { sign: 'fixed', pr } }, { ...e, now: { sign: 'open', pr: null } }, { ...e, now: null }] }) });
   await initial;
   const [fixed, open, none] = element('rows').innerHTML.split('</tr>');
-  for (const part of ['class="over"', '>✓ fixed<', `href="${pr}"`, 'chat #7']) expect(fixed).toContain(part);
-  expect(open).toContain('>✕ not fixed yet<');
-  expect(open).not.toContain('class="over"');
-  expect(none).not.toContain('class="tag');
+  for (const part of ['<td class="fix"><a class="tag good"', `href="${pr}"`, '>✓ chat #7<', '>fixed<', 'k-error good']) expect(fixed).toContain(part);
+  expect(open).toContain('>✕ no fix yet<');
+  expect(open).toContain('k-error bad');
+  expect(none).toContain('<td class="fix"><span class="dim">–</span></td>');
+  expect(PAGE).toContain('<th>Fixed by</th>');
+});
+
+test('an error that came back names the pull request that did not help', async () => {
+  const pr = 'https://github.com/flisk-sh/chat/pull/7';
+  const { element } = await problemsPage(answer([problem(group({ sign: 'back' }), { sign: 'back', pr })]));
+  expect(element('plist').innerHTML).toContain('✕ came back</span><span class="why">after <a');
+  expect(element('plist').innerHTML).not.toContain('✓');
 });
