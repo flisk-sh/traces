@@ -1,8 +1,8 @@
-// One page: sign in with GitHub (login.flisk.si), see the newest problems by app and kind.
+// One page: sign in with GitHub (login.flisk.si), see what needs a repair first (docs/adr/0002), then every row, by app and kind.
 export const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Flisk Traces</title><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=1">
 <style>
 :root{--bg:#000;--card:#0a0a0b;--card2:#111113;--ink:#fff;--soft:#d6d3cc;--mute:#9a9690;--faint:#5f5c57;--line:rgba(255,255,255,.1);--line2:rgba(255,255,255,.18);--bad:#ff8a9a;--warn:#ffd27f;--ok:#4ade80;--violet:#b49cff;--holo:linear-gradient(120deg,#7fe3f5,#b49cff 50%,#ff9fd8);--mono:ui-monospace,"SF Mono","Geist Mono",Menlo,monospace;color-scheme:dark}
-*{box-sizing:border-box}
+*{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.6 "Flisk Sans",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
 body::before{content:"";position:fixed;inset:-120px -20% auto;height:560px;pointer-events:none;background:radial-gradient(ellipse 50% 45% at 30% 30%,rgba(66,92,255,.22),transparent 70%),radial-gradient(ellipse 35% 35% at 78% 20%,rgba(255,159,216,.12),transparent 70%)}
 main{position:relative;max-width:1060px;margin:0 auto;padding:40px 20px 64px}
@@ -32,23 +32,26 @@ footer{margin-top:28px;font:400 12px var(--mono);color:var(--faint)}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:18px}.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}.kpi small{display:block;font:500 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}.kpi b{display:block;font:450 26px/1.3 "Flisk Sans",system-ui,sans-serif;word-break:break-word}.kpi em{font:400 12px var(--mono);color:var(--mute);font-style:normal}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}.card h2{font:500 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin:0 0 10px}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}.lg{display:flex;flex-wrap:wrap;gap:12px;font:400 12px var(--mono);color:var(--soft);margin-bottom:8px}.lg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+#problems h2{font:450 20px/1.3 "Flisk Sans",system-ui,sans-serif;margin:26px 0 4px}#problems h2 small{font:400 13px var(--mono);color:var(--mute);margin-left:8px}#problems .say{color:var(--mute);font-size:13px;margin:0 0 10px}#sum{font:450 20px/1.4 "Flisk Sans",system-ui,sans-serif;color:var(--ink);margin:0}#pnote{color:var(--mute);font-size:13px;margin:4px 0 0}
+details.p{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:8px}details.p>summary{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;padding:12px 14px;cursor:pointer;list-style:none}details.p>summary::-webkit-details-marker{display:none}details.p>summary:hover{background:rgba(255,255,255,.025)}.p .t{min-width:0;overflow-wrap:anywhere}.p .tags{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;flex:none;max-width:45%}
+.tag{font:400 12px var(--mono);border:1px solid var(--line2);border-radius:999px;padding:2px 10px;color:var(--soft);white-space:nowrap}.tag.bad{color:var(--bad)}.tag.warn{color:var(--warn)}.tag.good{color:var(--ok)}.g{border-top:1px solid var(--line);padding:12px 14px;overflow-wrap:anywhere}.g select{margin-top:8px;padding:4px 12px}.g a{color:var(--violet)}details.more>summary{cursor:pointer;margin:26px 0 10px}details.more>summary h2{display:inline;margin:0}
 svg text{font:400 11px var(--mono);fill:var(--soft)}svg .m{fill:var(--mute)}svg{width:100%;height:auto;display:block}
 @media(max-width:640px){.narrow{display:inline}.hide{display:none}main{padding-top:24px}td,th{padding:10px}}
 </style><script defer data-domain="traces.flisk.si" src="https://flisk.sh/a.js"></script><script src="https://flisk.si/assets/bar.js" data-product="Traces" data-icon="traces" data-accent="#b49cff" data-siblings="Cilytics,Ranker" data-text="Shows only the requests across Flisk that went wrong." defer></script></head><body><main>
 <!--LOGIN--><div class="kicker">Flisk &middot; Traces</div><h1>Only what <span>went wrong.</span></h1><p>Errors, reroutes, slow or unexpected flows and hit caps. A normal request writes nothing. Kept 14 days.</p>
-<div class="bar"><a class="btn" id="signin" href="/auth/start">Sign in with GitHub</a><select id="app"><option value="">All apps</option></select><select id="kind"><option value="">All kinds</option><option>error</option><option>rerouted</option><option>slow</option><option>unexpected</option><option>capped</option><option>sampled</option></select><select id="days"><option value="1">Last 1 day</option><option value="7" selected>Last 7 days</option><option value="14">Last 14 days</option></select><button id="go">Refresh</button><a class="btn ghost" id="switch" href="/auth/start?switch=1" hidden>Switch account</a></div>
+<div class="bar"><a class="btn" id="signin" href="/auth/start">Sign in with GitHub</a><select id="app"><option value="">All apps</option></select><select id="kind" hidden><option value="">All kinds</option><option>error</option><option>rerouted</option><option>slow</option><option>unexpected</option><option>capped</option><option>sampled</option></select><select id="days" hidden><option value="1">Last 1 day</option><option value="7" selected>Last 7 days</option><option value="14">Last 14 days</option></select><button id="go">Refresh</button><a class="btn ghost" id="switch" href="/auth/start?switch=1" hidden>Switch account</a></div>
 <section class="card" id="builds" hidden><h2>Builds that failed</h2><table><thead><tr><th>Failure</th><th>Count</th><th>Trend</th><th>Computer</th><th class="hide" title="UTC">Last seen (UTC)</th></tr></thead><tbody id="buildrows"></tbody></table></section>
-<div class="tabs"><button type="button" id="tabrows" class="on">Rows</button><button type="button" id="tabgraph">Graph</button><button type="button" id="tabgroups">Groups</button></div>
-<div class="tot" id="tot"></div>
+<div class="tabs"><button type="button" id="tabproblems" class="on">Problems</button><button type="button" id="tabrows">Rows</button><button type="button" id="tabgraph">Graph</button></div>
+<div class="tot" id="tot" hidden></div>
+<div id="problems"><p id="sum" role="status"></p><p id="pnote"></p><div id="plist"></div></div>
 <div id="graph" hidden><div class="kpis" id="kpis"></div><div class="card"><h2>Asks that were rerouted: where they went</h2><div id="tree"></div></div><div class="card"><h2>Reroutes per day</h2><div class="lg" id="daylg"></div><div id="daily"></div></div><div class="grid2"><div class="card"><h2>Why wolf did not answer</h2><div id="reasons"></div></div><div class="card"><h2>Model that answered</h2><div id="models"></div></div></div><div class="card"><h2>Request language</h2><div id="langs"></div></div></div>
-<div class="wrapt" id="groups" hidden><div id="gmsg"></div><table><thead><tr><th>State</th><th>App</th><th>What</th><th>Seen</th><th class="hide">Commits</th><th class="hide" title="UTC">First / last (UTC)</th></tr></thead><tbody id="grows"></tbody></table></div>
-<div class="wrapt" id="wrapt"><div id="msg"></div><table><thead><tr><th title="UTC">When (UTC)</th><th>App</th><th>Kind</th><th>What</th><th class="hide">Planned → happened</th><th class="hide">Took</th></tr></thead><tbody id="rows"></tbody></table></div><footer>No prompts, answers or keys are ever stored.</footer>
+<div class="wrapt" id="wrapt" hidden><div id="msg"></div><table><thead><tr><th title="UTC">When (UTC)</th><th>App</th><th>Kind</th><th>What</th><th class="hide">Planned → happened</th><th class="hide">Took</th></tr></thead><tbody id="rows"></tbody></table></div><footer>No prompts, answers or keys are ever stored.</footer>
 </main><script>
 const $=id=>document.getElementById(id);
 // The account this page was drawn for (src/old-tab.js).
 const me=$('me')?.dataset?.id,ME=me?{'x-flisk-account':me}:{},SWITCHED='You switched to another account in another tab. Reload this page.';$('switch').hidden=!me;
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let rowsRequest=0,tab='rows',hasBuilds=false;
+let rowsRequest=0,problemsRequest=0,tab='problems',hasBuilds=false;
 const BUILD={'build.no_link':'Publish step failed, no link','build.out_of_steps':'Ran out of steps, no link','build.offline_system':'System asked of a computer with no network','build.claimed_success':'Said it was built, but there is no link','build.missing_file':'Publish refused: a linked file was never written'};
 const when=s=>s.slice(5,16).replace('T',' ');
 function trend(g){
@@ -62,6 +65,7 @@ function showBuilds(b){
   if(!b){$('buildrows').innerHTML='';return}
   $('buildrows').innerHTML=b.groups.map(g=>'<tr><td>'+esc(Object.hasOwn(BUILD,g.code)?BUILD[g.code]:'Build failed')+'<div class="dim">'+esc(g.code)+'<span class="narrow"> · last '+esc(when(g.last))+'</span></div></td><td>'+Number(g.count)+'</td><td>'+trend(g)+'</td><td>'+esc(Object.entries(g.computers).map(c=>c[0]+' '+c[1]).join(' · '))+'</td><td class="hide dim">'+esc(when(g.last))+'</td></tr>').join('')||'<tr><td colspan="5" class="dim">No failed builds recorded in this time.</td></tr>';
 }
+function appList(apps){const cur=$('app').value;if(cur&&!apps.includes(cur))apps=[...apps,cur];$('app').innerHTML='<option value="">All apps</option>'+apps.map(a=>'<option'+(a===cur?' selected':'')+'>'+esc(a)+'</option>').join('')}
 async function load(){
   const request=++rowsRequest;
   const q=new URLSearchParams({days:$('days').value});if($('app').value)q.set('app',$('app').value);if($('kind').value)q.set('kind',$('kind').value);
@@ -75,8 +79,7 @@ async function load(){
   $('wrapt').querySelector('table').style.display='';
   $('signin').style.display='none';
   showBuilds(d.builds);
-  const apps=[...new Set(d.totals.map(t=>t.app))];const cur=$('app').value;
-  $('app').innerHTML='<option value="">All apps</option>'+apps.map(a=>'<option'+(a===cur?' selected':'')+'>'+esc(a)+'</option>').join('');
+  appList([...new Set(d.totals.map(t=>t.app))]);
   $('tot').innerHTML=d.totals.map(t=>'<button type="button" class="'+(t.app===$('app').value&&t.kind===$('kind').value?'on':'')+'" data-app="'+esc(t.app)+'" data-kind="'+esc(t.kind)+'" title="Show only this">'+esc(t.app)+' · '+esc(t.kind)+' · '+t.events+'</button>').join('')||'';
   $('msg').textContent=d.events.length?'':'Nothing went wrong in this time. That is the goal.';
   $('rows').innerHTML=d.events.map(e=>'<tr><td class="dim">'+esc(when(e.created))+'</td><td>'+esc(e.app)+'</td><td class="k-'+esc(e.kind)+'">'+esc(e.kind)+(e.n>1?' ×'+e.n:'')+'</td><td>'+esc(e.why)+'<div class="dim">'+esc(e.route)+(e.detail?' · '+esc(e.detail):'')+'</div></td><td class="hide">'+esc([e.expected,e.actual].filter(Boolean).join(' → '))+'</td><td class="hide">'+(e.ms!=null?Math.round(e.ms/100)/10+' s':'')+'</td></tr>').join('');
@@ -134,20 +137,63 @@ async function loadGraph(){
   if(!r.ok){$('kpis').innerHTML='<div class="kpi"><small>Sign in</small><b>'+(r.status===409?SWITCHED:'Not allowed')+'</b></div>';return}
   graphView(await r.json());
 }
-async function loadGroups(){
-  const q=new URLSearchParams({days:$('days').value});if($('app').value)q.set('app',$('app').value);
-  $('gmsg').textContent='Loading…';
-  const r=await fetch('/api/groups?'+q,{credentials:'same-origin',headers:ME});
-  if(r.status===409){$('gmsg').textContent=SWITCHED;return}
-  if(!r.ok){$('gmsg').textContent='Sign in with a GitHub account that may read traces.';$('grows').innerHTML='';return}
-  const d=await r.json();
-  $('gmsg').textContent=d.groups.length?(d.total>d.groups.length?'Showing '+d.groups.length+' of '+d.total+' groups.':''):'No errors in this time. That is the goal.';
-  $('grows').innerHTML=d.groups.map(g=>'<tr><td><select data-id="'+esc(g.id)+'" aria-label="State of this group">'+['open','fixing','fixed','ignored'].map(s=>'<option'+(s===g.state?' selected':'')+'>'+s+'</option>').join('')+'</select>'+(g.regressed?'<div class="up">came back</div>':'')+'</td><td>'+esc(g.app)+'<div class="dim">'+esc(g.repo||'no repository')+'</div></td><td>'+esc(g.why)+'<div class="dim">'+esc(g.kind)+' · '+esc(g.route)+(g.place?' · '+esc(g.place):'')+' · '+esc(g.id)+'</div></td><td>'+Number(g.count)+'</td><td class="hide dim">'+g.commits.map(c=>esc(c.sha?c.sha.slice(0,7):'unknown')+' ×'+Number(c.count)).join('<br>')+'</td><td class="hide dim">'+esc(when(g.first_seen))+'<br>'+esc(when(g.last_seen))+'</td></tr>').join('');
+// The first tab: one line for each cause, in the order in which it needs somebody.
+const HEAD={broken:['Needs a repair','A person did not get what they asked for, and no repair is under way.'],fixing:['Being repaired','A repair is open, or it is live and the error has to stay away.'],limits:['Slow, rerouted or at a limit','A free limit, a detour or a long wait. Mostly nothing to repair in the code.'],quiet:['Stopped','Repaired, set aside by you, or not seen for a day.']};
+const ago=s=>{const m=Math.max(0,Math.round((Date.now()-Date.parse(s))/60000));return m<60?m+' min ago':m<2880?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'};
+const times=n=>Number(n)===1?'once':Number(n)+' times';
+const full=(s,n)=>esc(s)+(String(s||'').length>=n?'…':'');
+const tag=(t,c)=>'<span class="tag '+(c||'')+'">'+esc(t)+'</span>';
+const VERDICT={repaired:'was repaired before',outside:'not in our code','needs-owner':'needs you',unclear:'cause not found yet',same:'same cause as another'};
+function fixTag(f,g){
+  if(g.state==='ignored')return tag('set aside');
+  if(g.state==='fixed'&&!g.regressed)return tag('repaired','good');
+  if(!f)return g.state==='fixing'?tag('being repaired','warn'):'';
+  if(f.came_back)return '';
+  if(f.status==='fixing')return tag('repair open','warn');
+  if(f.status==='reverting')return tag('being undone','warn');
+  if(f.status==='checking')return tag('repaired, being watched','good');
+  if(f.status==='looked')return tag(VERDICT[f.verdict]||'looked at',f.verdict==='needs-owner'?'bad':'');
+  if(f.status==='done')return f.how==='fixed'?tag('repaired','good'):f.how==='reverted'?tag('undone','good'):tag('stopped');
+  return f.status==='open'?tag("on Gel's list"):'';
 }
-$('grows').onchange=async e=>{const s=e.target.closest('select');if(!s)return;
+const titleOf=p=>p.cause?p.cause.title:(p.groups[0].sample?p.groups[0].sample.why:p.groups[0].why);
+const prOf=f=>f&&f.pr?'<a href="'+esc(f.pr)+'" target="_blank" rel="noopener">'+esc(f.pr.replace('https://github.com/flisk-sh/','').replace('/pull/','#'))+'</a>':'';
+function groupHtml(g){
+  const s=g.sample||{},st=Object.entries(g.statuses||{}),shas=g.commits.map(x=>x.sha).filter(Boolean);
+  const commit=x=>g.repo?'<a href="https://github.com/'+esc(g.repo)+'/commit/'+esc(x)+'" target="_blank" rel="noopener">'+esc(x.slice(0,7))+'</a>':esc(x.slice(0,7));
+  const sha=shas.length?'commit '+commit(shas[0])+(shas.length>1?' to '+commit(shas[shas.length-1]):''):'';
+  return '<div class="g">'+esc(g.app)+' '+esc(s.route||g.route)+' · '+full(s.why||g.why,200)+(s.detail?'<div class="dim">'+full(s.detail,200)+'</div>':'')+'<div class="dim">'+esc(g.kind)+' · '+times(g.count)+(st.length>1?' ('+st.map(x=>esc(x[0])+': '+Number(x[1])).join(', ')+')':'')+' · first '+esc(when(g.first_seen))+' · last '+esc(when(g.last_seen))+' UTC'+(sha?' · '+sha:'')+(prOf(g.fix)?' · '+(g.fix.came_back?'did not help: ':'')+prOf(g.fix):'')+' · '+esc(g.id)+'</div><select data-id="'+esc(g.id)+'" aria-label="State of this error">'+['open','fixing','fixed','ignored'].map(x=>'<option'+(x===g.state?' selected':'')+'>'+x+'</option>').join('')+'</select></div>';
+}
+function problemHtml(p){
+  const lead=p.groups.find(g=>g.fix&&g.fix.pr)||p.groups[0];
+  return '<details class="p"><summary><span class="t">'+full(titleOf(p),200)+'<span class="dim" style="display:block">'+esc(p.apps.length>4?p.apps.length+' apps':p.apps.join(', '))+' · '+times(p.count)+(p.last_24h&&p.last_24h!==p.count?', '+Number(p.last_24h)+' in the last day':'')+' · last '+ago(p.last_seen)+'</span></span><span class="tags">'+(p.came_back?tag('came back','bad'):p.is_new&&p.section==='broken'?tag('new','bad'):'')+(p.cause&&p.cause.type==='limit'?'':fixTag(lead.fix,lead))+'</span></summary>'+p.groups.map(groupHtml).join('')+'</details>';
+}
+function showProblems(d){
+  const by=k=>d.problems.filter(p=>p.section===k),n=by('broken').length,f=by('fixing').length;
+  $('sum').textContent=(n?n+(n===1?' problem needs':' problems need')+' a repair.':'Nothing needs a repair.')+(f?' '+f+(f===1?' is':' are')+' being repaired.':'');
+  $('pnote').textContent='The last 14 days.'+(d.gel.state==='read'&&d.gel.at?" Gel's list is from "+ago(d.gel.at)+'.':d.gel.state==='failed'?" Gel's list could not be read, so repairs under way are missing here.":'')+(d.cloudflare.state==='failed'?" Cloudflare's own errors could not be read this time.":'');
+  $('plist').innerHTML=Object.keys(HEAD).map(k=>{
+    const list=by(k);if(!list.length)return '';
+    const head='<h2>'+HEAD[k][0]+'<small>'+list.length+'</small></h2>',body='<p class="say">'+HEAD[k][1]+'</p>'+list.map(problemHtml).join('');
+    return k==='broken'||k==='fixing'?'<section>'+head+body+'</section>':'<details class="more"><summary>'+head+'</summary>'+body+'</details>';
+  }).join('');
+}
+async function loadProblems(){
+  const request=++problemsRequest,q=new URLSearchParams();if($('app').value)q.set('app',$('app').value);
+  $('sum').textContent='Loading…';
+  const r=await fetch('/api/problems?'+q,{credentials:'same-origin',headers:ME});
+  if(request!==problemsRequest)return;
+  if(!r.ok){$('sum').textContent=r.status===409?SWITCHED:r.status===404?'Sign in with a GitHub account that may read traces.':'Traces could not read the problems. Try again.';$('pnote').textContent='';$('plist').innerHTML='';return}
+  const d=await r.json();
+  if(request!==problemsRequest)return;
+  $('signin').style.display='none';appList(d.apps);showProblems(d);
+}
+$('plist').onchange=async e=>{const s=e.target.closest('select');if(!s)return;
   const r=await fetch('/api/groups/state',{method:'POST',credentials:'same-origin',headers:{...ME,'content-type':'application/json'},body:JSON.stringify({id:s.dataset.id,state:s.value})});
-  if(!r.ok)$('gmsg').textContent=r.status===409?SWITCHED:'The state was not saved.';else loadGroups()};
- function setTab(t){tab=t;$('builds').hidden=!hasBuilds||t!=='rows';$('graph').hidden=t!=='graph';$('groups').hidden=t!=='groups';$('wrapt').hidden=t!=='rows';$('tot').hidden=t!=='rows';$('kind').hidden=t!=='rows';$('tabrows').className=t==='rows'?'on':'';$('tabgraph').className=t==='graph'?'on':'';$('tabgroups').className=t==='groups'?'on':'';if(t==='graph')loadGraph();if(t==='groups')loadGroups()}
-$('tabrows').onclick=()=>setTab('rows');$('tabgraph').onclick=()=>setTab('graph');$('tabgroups').onclick=()=>setTab('groups');
-const again=()=>tab==='graph'?loadGraph():tab==='groups'?loadGroups():load();$('go').onclick=again;['app','kind','days'].forEach(i=>$(i).onchange=again);load();
+  if(!r.ok)$('sum').textContent=r.status===409?SWITCHED:'The state was not saved.';else loadProblems()};
+const TABS={problems:loadProblems,rows:load,graph:loadGraph},VIEW={problems:'problems',rows:'wrapt',graph:'graph'};
+function setTab(t){tab=t;for(const k in TABS){$(VIEW[k]).hidden=k!==t;$('tab'+k).className=k===t?'on':''}
+  $('builds').hidden=!hasBuilds||t!=='rows';$('tot').hidden=t!=='rows';$('kind').hidden=t!=='rows';$('days').hidden=t==='problems';return TABS[t]()}
+for(const k in TABS)$('tab'+k).onclick=()=>setTab(k);
+const again=()=>TABS[tab]();$('go').onclick=again;['app','kind','days'].forEach(i=>$(i).onchange=again);loadProblems();
 </script></body></html>`;

@@ -1,4 +1,5 @@
 // Error groups (docs/adr/0001). Pure: rows in, groups out. The rows are what the apps sent; nothing here writes.
+import { limitOf, statusOf } from './limits.js';
 import { repoOf } from './repos.js';
 
 export const STATES = ['open', 'fixing', 'fixed', 'ignored'];
@@ -46,7 +47,8 @@ const earlier = (a, b) => (!a || b < a ? b : a);
 const later = (a, b) => (!a || b > a ? b : a);
 
 /**
- * rows: one per (app, route, kind, why, detail, sha) with { app, route, kind, why, detail, sha, first, last, events, id }.
+ * rows: one per (app, route, kind, why, detail, sha) with { app, route, kind, why, detail, sha, first, last, events, recent, id }.
+ * `limit` is for addCauses (src/causes.js), which takes it out again.
  * states: Map id -> { state, first_seen, changed }. Returns the groups, most events first.
  * A group marked "fixed" that was seen again after the mark is "open" again, with `regressed: true`.
  */
@@ -55,9 +57,13 @@ export function groupRows(rows, states = new Map()) {
   for (const r of rows) {
     const f = fingerprint(r);
     let g = groups.get(f.id);
-    if (!g) groups.set(f.id, (g = { id: f.id, app: f.app, repo: repoOf(f.app, f.why), route: f.route, kind: f.kind, why: f.why, place: f.place, source: r.source ?? null, count: 0, first_seen: '', last_seen: '', commits: new Map(), sample_id: 0 }));
+    if (!g) groups.set(f.id, (g = { id: f.id, app: f.app, repo: repoOf(f.app, f.why), route: f.route, kind: f.kind, why: f.why, place: f.place, source: r.source ?? null, count: 0, last_24h: 0, statuses: {}, limit: limitOf(r), first_seen: '', last_seen: '', commits: new Map(), sample_id: 0 }));
     const events = Number(r.events) || 0;
     g.count += events;
+    g.last_24h += Number(r.recent) || 0;
+    const status = statusOf(r.why);
+    if (status) g.statuses[status] = (g.statuses[status] ?? 0) + events;
+    if (g.limit !== limitOf(r)) g.limit = null; // a limit only when every row says so
     if (!r.source) g.source = null; // one row from the app itself is enough: it is not known from Cloudflare alone
     g.first_seen = earlier(g.first_seen, r.first);
     g.last_seen = later(g.last_seen, r.last);

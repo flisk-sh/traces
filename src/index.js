@@ -3,6 +3,9 @@ import { ICON_SVG, FAVICON_ICO_BASE64, TOUCH_PNG_BASE64 } from './icon.js';
 import { buildGraph } from './graph.js';
 import { codeOf, computerOf, groupBuilds } from './builds.js';
 import { groupRows, STATES } from './groups.js';
+import { addCauses } from './causes.js';
+import { addFixes, readGel } from './gel.js';
+import { problemsOf } from './problems.js';
 
 import { jobMayRead } from './job-token.js';
 import { readCloudflare } from './cloudflare.js';
@@ -185,14 +188,38 @@ const GROUP_LIMIT = 100;
 const SAMPLE_FIELDS = 'id, created, last, route, kind, why, expected, actual, model, effort, ms, status, detail, lang, req, sha';
 
 // The groups of the last `days` days, computed from the rows (docs/adr/0001): one read of the rows, one of the decisions, one of the sample rows.
-export async function loadGroups(env, { days = KEEP_DAYS, app = null, kind = null, now = Date.now() } = {}) {
+export async function loadGroups(env, { days = KEEP_DAYS, now = Date.now() } = {}) {
   const since = new Date(now - days * 86400000).toISOString();
   const where = ['created >= ?', "kind <> 'sampled'"];
-  const args = [since];
-  if (app) { where.push('app = ?'); args.push(app); }
-  if (kind) { where.push('kind = ?'); args.push(kind); }
-  const rows = await env.DB.prepare(`SELECT app, route, kind, why, detail, sha, source, MIN(created) AS first, MAX(last) AS last, SUM(n) AS events, MAX(id) AS id FROM traces WHERE ${where.join(' AND ')} GROUP BY app, route, kind, why, detail, sha, source ORDER BY events DESC LIMIT 5000`).bind(...args).all();
+  const args = [new Date(now - 86400000).toISOString(), since];
+  const rows = await env.DB.prepare(`SELECT app, route, kind, why, detail, sha, source, MIN(created) AS first, MAX(last) AS last, SUM(n) AS events, SUM(CASE WHEN last >= ? THEN n ELSE 0 END) AS recent, MAX(id) AS id FROM traces WHERE ${where.join(' AND ')} GROUP BY app, route, kind, why, detail, sha, source ORDER BY events DESC LIMIT 5000`).bind(...args).all();
   return groupRows(rows.results, await decisions(env));
+}
+
+// The latest row of each group, for its full words. One parameter for all ids: D1 allows 100.
+async function withSamples(env, list) {
+  const ids = [...new Set(list.map((g) => g.sample_id))];
+  const rows = ids.length ? (await env.DB.prepare(`SELECT ${SAMPLE_FIELDS} FROM traces WHERE id IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(ids)).all()).results : [];
+  const samples = new Map(rows.map((r) => [r.id, r]));
+  return list.map(({ sample_id, ...g }) => ({ ...g, sample: samples.get(sample_id) ?? null }));
+}
+
+// Groups with what stands behind them and what Gel does about them (docs/adr/0002). A cause can be in several apps, so it is found over all
+// of them, and the app and the kind are chosen after that.
+async function explained(env, { days, app, kind = null }) {
+  const [all, gel] = await Promise.all([loadGroups(env, { days }), readGel(env)]);
+  const groups = addFixes(addCauses(all), gel.fixes).filter((g) => (!app || g.app === app) && (!kind || g.kind === kind));
+  return { groups, apps: [...new Set(all.map((g) => g.app))].sort((a, b) => a.localeCompare(b)), gel: { state: gel.state, at: gel.at } };
+}
+
+// GET /api/problems?app=chat: the first page, one line for each cause over all days that are kept. For a signed-in person or ADMIN_KEY.
+// Always all days: with fewer, an error that was there before would look new.
+export async function problems(request, env) {
+  if (!(await mayReadApi(request, env))) return json(404, { error: 'not found' });
+  const app = new URL(request.url).searchParams.get('app');
+  const cloudflare = await readCloudflare(env, { scrub });
+  const { groups: all, apps, gel } = await explained(env, { app });
+  return json(200, { days: KEEP_DAYS, cloudflare, gel, apps, problems: problemsOf(await withSamples(env, all)) });
 }
 
 // GET /api/groups?days=14&app=chat&kind=error&state=open: the error groups. Same access as /api/events (mayReadApi), and
@@ -206,11 +233,9 @@ export async function groups(request, env) {
   if (state !== null && !STATES.includes(state)) return json(400, { error: `state must be one of ${STATES.join(', ')}` });
   const days = Math.min(KEEP_DAYS, Math.max(1, Number(q.get('days')) || KEEP_DAYS));
   const cloudflare = await readCloudflare(env, { scrub });
-  const all = await loadGroups(env, { days, app: q.get('app') || null, kind });
+  const { groups: all, gel } = await explained(env, { days, app: q.get('app') || null, kind });
   const shown = all.filter((g) => !state || g.state === state).slice(0, GROUP_LIMIT);
-  const ids = [...new Set(shown.map((g) => g.sample_id))];
-  const samples = ids.length ? new Map((await env.DB.prepare(`SELECT ${SAMPLE_FIELDS} FROM traces WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all()).results.map((r) => [r.id, r])) : new Map();
-  return json(200, { days, cloudflare, total: all.length, groups: shown.map(({ sample_id, ...g }) => ({ ...g, sample: samples.get(sample_id) ?? null })) });
+  return json(200, { days, cloudflare, gel, total: all.length, groups: await withSamples(env, shown) });
 }
 
 // POST /api/groups/state { id, state }: a person (or a job later) says a group is fixing, fixed, ignored, or open again. Same access as reading.
@@ -316,6 +341,7 @@ export default {
     if (pathname.startsWith('/api/') && (await isOldTab(request, env))) return json(409, { error: 'You switched to another account in another tab. Reload this page.' });
     if (pathname === '/api/graph' && request.method === 'GET') return graph(request, env);
     if (pathname === '/api/events' && request.method === 'GET') return events(request, env);
+    if (pathname === '/api/problems' && request.method === 'GET') return problems(request, env);
     if (pathname === '/api/groups' && request.method === 'GET') return groups(request, env);
     if (pathname === '/api/groups/state' && request.method === 'POST') return setGroupState(request, env);
     if (pathname === '/' && request.method === 'GET') return new Response(await pageFor(request, env), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; script-src 'unsafe-inline' https://flisk.sh https://flisk.si; style-src 'unsafe-inline' https://flisk.si; img-src 'self' https://flisk.si data:; font-src https://raw.githubusercontent.com https://flisk.si data:; connect-src 'self' https://analytics.flisk.si https://flisk.si" } });

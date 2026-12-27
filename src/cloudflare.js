@@ -42,7 +42,8 @@ export function routeOf(trigger) {
 // Sign-in and accounts: what kind of error, never its words.
 const QUIET = new Set(['login', 'account']);
 export function messageOf(app, text) {
-  const line = String(text ?? '').slice(0, 1000).split('\n')[0].trim(); // cut first: the patterns below take long on a very long line
+  const lines = String(text ?? '').slice(0, 1000).split('\n').map((l) => l.trim()).filter(Boolean); // cut first: the patterns below take long on a very long line
+  const line = lines.find((l) => !/^at /.test(l)) ?? lines[0] ?? ''; // "at worker.js:9:1" says where, not what
   if (QUIET.has(app)) return `${/\b([A-Z][A-Za-z]*Error)\b/.exec(line)?.[1] ?? 'an error'} (the text is not kept for ${app})`;
   // What stands in quotes may be what a person typed. A single word in single quotes is kept: it is mostly a name from our code (reading 'name').
   const word = (all, inside) => (/^[\w$.-]{1,40}$/.test(inside) ? all : '<text>');
@@ -53,6 +54,7 @@ export function messageOf(app, text) {
 // { service: 'flisk-chat', ... } from either shape that the API documents: an object, or a list of { key, value }.
 const named = (groups) => (Array.isArray(groups) ? Object.fromEntries(groups.map((g) => [g.key, g.value])) : groups ?? {});
 
+const UNTOLD = 'a request failed, and nothing was logged about it';
 /** The answer of Cloudflare as rows: { app, route, why, count }. Throws when the answer has another shape, so a change there is noticed. */
 export function rowsOf(answer) {
   const found = answer?.result?.calculations?.[0]?.aggregates;
@@ -68,7 +70,7 @@ export function rowsOf(answer) {
     const isRequest = r.type === 'cf-worker-event';
     if (isRequest && told.has(`${r.service} ${r.trigger}`)) continue;
     const app = appOf(r.service);
-    const row = { app, route: routeOf(r.trigger), why: isRequest ? 'a request failed, and nothing was logged about it' : messageOf(app, r.error) };
+    const row = { app, route: routeOf(r.trigger), why: isRequest ? UNTOLD : messageOf(app, r.error) };
     const key = JSON.stringify(row);
     rows.set(key, { ...row, count: (rows.get(key)?.count ?? 0) + r.count });
   }
@@ -95,10 +97,13 @@ export async function readCloudflare(env, { scrub, now = Date.now(), fetcher = f
     if (!res.ok) throw new Error(`Cloudflare answered ${res.status}`);
     // The time of a row is the start of the look: it was seen after that. A later time could make an error look as if it came back after its fix.
     const seen = iso(from);
-    const told = (await env.DB.prepare("SELECT DISTINCT app, route FROM traces WHERE kind = 'error' AND source IS NULL AND last >= ?").bind(seen).all()).results;
-    const known = new Set(told.map((r) => `${r.app} ${r.route}`));
-    // An error that the app has told us itself is left out: its own row says more. Only the app cannot tell that it was stopped.
-    const rows = rowsOf(await res.json()).map((r) => ({ ...r, why: scrub(r.why) })).filter((r) => !known.has(`${r.app} ${r.route}`) || /exceeded (?:CPU|memory)/i.test(r.why));
+    const told = (await env.DB.prepare("SELECT app, route, MIN(why GLOB 'a request failed with [0-9]*') AS bare FROM traces WHERE kind = 'error' AND source IS NULL AND last >= ? GROUP BY app, route").bind(seen).all()).results;
+    const known = new Map(told.map((r) => [`${r.app} ${r.route}`, r.bare])); // bare: the app knew the status and nothing else
+    // An error that the app has told us itself is left out: its own row says more, unless it is only "a request failed with 500". Only the app cannot tell that it was stopped.
+    const rows = rowsOf(await res.json()).map((r) => ({ ...r, why: scrub(r.why) })).filter((r) => {
+      const bare = known.get(`${r.app} ${r.route}`);
+      return bare === undefined || (bare && r.why !== UNTOLD) || /exceeded (?:CPU|memory)/i.test(r.why);
+    });
     // One statement for all rows: D1 allows 50 queries in a request on the free plan, and a look that fails half way must not leave rows that the next one adds again.
     if (rows.length) await env.DB.prepare("INSERT INTO traces (created, app, route, kind, why, n, last, source) SELECT ?1, value ->> 'app', value ->> 'route', 'error', value ->> 'why', value ->> 'count', ?1, 'cloudflare' FROM json_each(?2)").bind(seen, JSON.stringify(rows)).run();
     await env.DB.prepare('UPDATE trace_sources SET failed = NULL WHERE name = ?').bind('cloudflare').run();

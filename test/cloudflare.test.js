@@ -90,11 +90,27 @@ test('two readers at once ask Cloudflare once', async () => {
 
 test("an error the app sent itself is not counted twice, but a stopped Worker is news", async () => {
   const e = env();
-  await record(e, 'chat', { route: '/api/run', kind: 'error', why: 'a request failed with 500' }, new Date(NOW - 3600_000));
+  await record(e, 'chat', { route: '/api/run', kind: 'error', why: 'TypeError: x is not a function' }, new Date(NOW - 3600_000));
   await readCloudflare(e, { scrub, now: NOW, log: quiet, fetcher: cloudflare(answer(agg('flisk-chat', 'POST /api/run', 'cf-worker', 'Something broke', 5), agg('flisk-chat', 'POST /api/run', 'cf-worker', 'Worker exceeded CPU time limit.', 4))) });
   expect(rows(e).filter((r) => r.source)).toMatchObject([{ why: 'Worker exceeded CPU time limit.', n: 4 }]);
   const groups = await loadGroups(e, { now: NOW });
-  expect(groups.map((g) => [g.why, g.source])).toEqual([['Worker exceeded CPU time limit.', 'cloudflare'], ['a request failed with <n>', null]]);
+  expect(groups.map((g) => [g.why, g.source])).toEqual([['Worker exceeded CPU time limit.', 'cloudflare'], ['TypeError: x is not a function', null]]);
+});
+
+test('an app that knows only "a request failed with 500" does not hide what Cloudflare knows', async () => {
+  const e = env();
+  await record(e, 'learn', { route: '/api/certificate', kind: 'error', why: 'a request failed with 500' }, new Date(NOW - 3600_000));
+  await readCloudflare(e, { scrub, now: NOW, log: quiet, fetcher: cloudflare(answer(agg('flisk-learn', 'GET /api/certificate', 'cf-worker', 'Error: the certificate has no name', 5))) });
+  expect(rows(e).filter((r) => r.source)).toMatchObject([{ why: 'Error: the certificate has no name', n: 5 }]);
+  const quietApp = env(); // Cloudflare knows no more than the app: nothing is added
+  await record(quietApp, 'learn', { route: '/api/certificate', kind: 'error', why: 'a request failed with 500' }, new Date(NOW - 3600_000));
+  await readCloudflare(quietApp, { scrub, now: NOW, log: quiet, fetcher: cloudflare(answer(agg('flisk-learn', 'GET /api/certificate', 'cf-worker-event', '', 5))) });
+  expect(rows(quietApp).filter((r) => r.source)).toEqual([]);
+});
+
+test('a line of a stack is not taken for the message', () => {
+  expect(messageOf('inference', '    at async worker.js:991:18\nError: no model answered')).toBe('Error: no model answered');
+  expect(messageOf('inference', 'at async worker.js:991:18')).toBe('at async worker.js:991:18'); // nothing better is known
 });
 
 test('the answer of /api/groups says how the look at Cloudflare went', async () => {

@@ -164,7 +164,7 @@ function page() {
   };
   element('days').value = '7';
   const requests = [];
-  const initial = runInNewContext(PAGE.match(/<script>([\s\S]*?)<\/script>/)[1], {
+  runInNewContext(PAGE.match(/<script>([\s\S]*?)<\/script>/)[1], {
     document: { getElementById: element },
     URLSearchParams,
     fetch(url) {
@@ -173,6 +173,8 @@ function page() {
       return response.promise;
     },
   });
+  requests.length = 0; // the page opens on Problems; these tests are about the rows
+  const initial = element('tabrows').onclick();
   return { element, initial, requests };
 }
 async function shown(builds) {
