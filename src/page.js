@@ -34,9 +34,9 @@ footer{margin-top:28px;font:400 12px var(--mono);color:var(--faint)}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}.lg{display:flex;flex-wrap:wrap;gap:12px;font:400 12px var(--mono);color:var(--soft);margin-bottom:8px}.lg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
 #problems h2{font:450 20px/1.3 "Flisk Sans",system-ui,sans-serif;margin:26px 0 4px}#problems h2 small{font:400 13px var(--mono);color:var(--mute);margin-left:8px}#problems .say{color:var(--mute);font-size:13px;margin:0 0 10px}#sum{font:450 20px/1.4 "Flisk Sans",system-ui,sans-serif;color:var(--ink);margin:0}#pnote{color:var(--mute);font-size:13px;margin:4px 0 0}
 details.p{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:8px}details.p>summary{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;padding:12px 14px;cursor:pointer;list-style:none}details.p>summary::-webkit-details-marker{display:none}details.p>summary:hover{background:rgba(255,255,255,.025)}.p .t{min-width:0;overflow-wrap:anywhere}.p .tags{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;flex:none;max-width:45%}
-.tag{font:400 12px var(--mono);border:1px solid var(--line2);border-radius:999px;padding:2px 10px;color:var(--soft);white-space:nowrap}.tag.bad{color:var(--bad)}.tag.warn{color:var(--warn)}.tag.good{color:var(--ok)}.g{border-top:1px solid var(--line);padding:12px 14px;overflow-wrap:anywhere}.g select{margin-top:8px;padding:4px 12px}.g a{color:var(--violet)}details.more>summary{cursor:pointer;margin:26px 0 10px}details.more>summary h2{display:inline;margin:0}
+.tag{font:400 12px var(--mono);border:1px solid var(--line2);border-radius:999px;padding:2px 10px;color:var(--soft);white-space:nowrap}.tag.bad{color:var(--bad)}.tag.warn{color:var(--warn)}.tag.good{color:var(--ok)}.now{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}a.tag{text-decoration:none;color:var(--violet)}a.tag:hover{border-color:var(--violet)}tr.over>td{opacity:.62}.g{border-top:1px solid var(--line);padding:12px 14px;overflow-wrap:anywhere}.g select{margin-top:8px;padding:4px 12px}.g a:not(.tag){color:var(--violet)}details.more>summary{cursor:pointer;margin:26px 0 10px}details.more>summary h2{display:inline;margin:0}
 svg text{font:400 11px var(--mono);fill:var(--soft)}svg .m{fill:var(--mute)}svg{width:100%;height:auto;display:block}
-@media(max-width:640px){.narrow{display:inline}.hide{display:none}main{padding-top:24px}td,th{padding:10px}}
+@media(max-width:640px){details.p>summary{flex-direction:column}.p .tags{max-width:none;justify-content:flex-start}.narrow{display:inline}.hide{display:none}main{padding-top:24px}td,th{padding:10px}}
 </style><script defer data-domain="traces.flisk.si" src="https://flisk.sh/a.js"></script><script src="https://flisk.si/assets/bar.js" data-product="Traces" data-icon="traces" data-accent="#b49cff" data-siblings="Cilytics,Ranker" data-text="Shows only the requests across Flisk that went wrong." defer></script></head><body><main>
 <!--LOGIN--><div class="kicker">Flisk &middot; Traces</div><h1>Only what <span>went wrong.</span></h1><p>Errors, reroutes, slow or unexpected flows and hit caps. A normal request writes nothing. Kept 14 days.</p>
 <div class="bar"><a class="btn" id="signin" href="/auth/start">Sign in with GitHub</a><select id="app"><option value="">All apps</option></select><select id="kind" hidden><option value="">All kinds</option><option>error</option><option>rerouted</option><option>slow</option><option>unexpected</option><option>capped</option><option>sampled</option></select><select id="days" hidden><option value="1">Last 1 day</option><option value="7" selected>Last 7 days</option><option value="14">Last 14 days</option></select><button id="go">Refresh</button><a class="btn ghost" id="switch" href="/auth/start?switch=1" hidden>Switch account</a></div>
@@ -54,6 +54,11 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;',
 let rowsRequest=0,problemsRequest=0,tab='problems',hasBuilds=false;
 const BUILD={'build.no_link':'Publish step failed, no link','build.out_of_steps':'Ran out of steps, no link','build.offline_system':'System asked of a computer with no network','build.claimed_success':'Said it was built, but there is no link','build.missing_file':'Publish refused: a linked file was never written'};
 const when=s=>s.slice(5,16).replace('T',' ');
+// How an error stands now, with the pull request that repairs it. The same signs on a problem and on a row.
+const tag=(t,c)=>'<span class="tag '+(c||'')+'">'+esc(t)+'</span>';
+const SIGN={fixed:['✓ fixed','good'],watching:['✓ fixed, being watched','good'],repairing:['↻ being repaired','warn'],back:['✕ came back','bad'],limit:['free limit or busy service'],owner:['needs you','bad'],answered:['answered late or by another way'],stopped:['stopped, no repair known'],aside:['set aside'],open:['✕ not fixed yet','bad']};
+const prOf=url=>url?'<a class="tag" href="'+esc(url)+'" target="_blank" rel="noopener">'+esc(url.replace('https://github.com/flisk-sh/','').replace('/pull/',' #'))+'</a>':'';
+const signHtml=(k,pr)=>Object.hasOwn(SIGN,k)?tag(SIGN[k][0],SIGN[k][1])+(k==='back'&&pr?tag('did not help:'):'')+prOf(pr):'';
 function trend(g){
   if(g.previous==null)return '<span class="dim" title="Only 14 days are kept, so the period before is gone">not kept</span>';
   if(g.count===g.previous)return '<span class="dim">same as before</span>';
@@ -81,8 +86,8 @@ async function load(){
   showBuilds(d.builds);
   appList([...new Set(d.totals.map(t=>t.app))]);
   $('tot').innerHTML=d.totals.map(t=>'<button type="button" class="'+(t.app===$('app').value&&t.kind===$('kind').value?'on':'')+'" data-app="'+esc(t.app)+'" data-kind="'+esc(t.kind)+'" title="Show only this">'+esc(t.app)+' · '+esc(t.kind)+' · '+t.events+'</button>').join('')||'';
-  $('msg').textContent=d.events.length?'':'Nothing went wrong in this time. That is the goal.';
-  $('rows').innerHTML=d.events.map(e=>'<tr><td class="dim">'+esc(when(e.created))+'</td><td>'+esc(e.app)+'</td><td class="k-'+esc(e.kind)+'">'+esc(e.kind)+(e.n>1?' ×'+e.n:'')+'</td><td>'+esc(e.why)+'<div class="dim">'+esc(e.route)+(e.detail?' · '+esc(e.detail):'')+'</div></td><td class="hide">'+esc([e.expected,e.actual].filter(Boolean).join(' → '))+'</td><td class="hide">'+(e.ms!=null?Math.round(e.ms/100)/10+' s':'')+'</td></tr>').join('');
+  $('msg').textContent=d.events.length?'Every event as it happened, the newest 100. A row stays for 14 days, also after its error is fixed.':'Nothing went wrong in this time. That is the goal.';
+  $('rows').innerHTML=d.events.map(e=>'<tr'+(e.now&&(e.now.sign==='fixed'||e.now.sign==='watching')?' class="over"':'')+'><td class="dim">'+esc(when(e.created))+'</td><td>'+esc(e.app)+'</td><td class="k-'+esc(e.kind)+'">'+esc(e.kind)+(e.n>1?' ×'+e.n:'')+'</td><td>'+esc(e.why)+'<div class="dim">'+esc(e.route)+(e.detail?' · '+esc(e.detail):'')+'</div>'+(e.now?'<div class="now">'+signHtml(e.now.sign,e.now.pr)+'</div>':'')+'</td><td class="hide">'+esc([e.expected,e.actual].filter(Boolean).join(' → '))+'</td><td class="hide">'+(e.ms!=null?Math.round(e.ms/100)/10+' s':'')+'</td></tr>').join('');
 }
 $('tot').onclick=e=>{const b=e.target.closest('button');if(!b)return;const on=b.classList.contains('on');$('app').value=on?'':b.dataset.app;$('kind').value=on?'':b.dataset.kind;load()};
 
@@ -138,44 +143,28 @@ async function loadGraph(){
   graphView(await r.json());
 }
 // The first tab: one line for each cause, in the order in which it needs somebody.
-const HEAD={broken:['Needs a repair','A person did not get what they asked for, and no repair is under way.'],fixing:['Being repaired','A repair is open, or it is live and the error has to stay away.'],limits:['Slow, rerouted or at a limit','A free limit, a detour or a long wait. Mostly nothing to repair in the code.'],quiet:['Stopped','Repaired, set aside by you, or not seen for a day.']};
+const HEAD={broken:['Not fixed yet','A person did not get what they asked for, and no repair is known.'],fixing:['Being repaired','A pull request is open.'],fixed:['Fixed','Repaired by the pull request beside it. While it is being watched, the error has to stay away for a day or more.'],limits:['Slow, rerouted or at a limit','A free limit, a detour or a long wait. Mostly nothing to repair in the code.'],quiet:['Stopped','Not seen for a day, or set aside by you. No repair is known, so it can come back.']};
 const ago=s=>{const m=Math.max(0,Math.round((Date.now()-Date.parse(s))/60000));return m<60?m+' min ago':m<2880?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'};
 const times=n=>Number(n)===1?'once':Number(n)+' times';
 const full=(s,n)=>esc(s)+(String(s||'').length>=n?'…':'');
-const tag=(t,c)=>'<span class="tag '+(c||'')+'">'+esc(t)+'</span>';
-const VERDICT={repaired:'was repaired before',outside:'not in our code','needs-owner':'needs you',unclear:'cause not found yet',same:'same cause as another'};
-function fixTag(f,g){
-  if(g.state==='ignored')return tag('set aside');
-  if(g.state==='fixed'&&!g.regressed)return tag('repaired','good');
-  if(!f)return g.state==='fixing'?tag('being repaired','warn'):'';
-  if(f.came_back)return '';
-  if(f.status==='fixing')return tag('repair open','warn');
-  if(f.status==='reverting')return tag('being undone','warn');
-  if(f.status==='checking')return tag('repaired, being watched','good');
-  if(f.status==='looked')return tag(VERDICT[f.verdict]||'looked at',f.verdict==='needs-owner'?'bad':'');
-  if(f.status==='done')return f.how==='fixed'?tag('repaired','good'):f.how==='reverted'?tag('undone','good'):tag('stopped');
-  return f.status==='open'?tag("on Gel's list"):'';
-}
 const titleOf=p=>p.cause?p.cause.title:(p.groups[0].sample?p.groups[0].sample.why:p.groups[0].why);
-const prOf=f=>f&&f.pr?'<a href="'+esc(f.pr)+'" target="_blank" rel="noopener">'+esc(f.pr.replace('https://github.com/flisk-sh/','').replace('/pull/','#'))+'</a>':'';
 function groupHtml(g){
   const s=g.sample||{},st=Object.entries(g.statuses||{}),shas=g.commits.map(x=>x.sha).filter(Boolean);
   const commit=x=>g.repo?'<a href="https://github.com/'+esc(g.repo)+'/commit/'+esc(x)+'" target="_blank" rel="noopener">'+esc(x.slice(0,7))+'</a>':esc(x.slice(0,7));
   const sha=shas.length?'commit '+commit(shas[0])+(shas.length>1?' to '+commit(shas[shas.length-1]):''):'';
-  return '<div class="g">'+esc(g.app)+' '+esc(s.route||g.route)+' · '+full(s.why||g.why,200)+(s.detail?'<div class="dim">'+full(s.detail,200)+'</div>':'')+'<div class="dim">'+esc(g.kind)+' · '+times(g.count)+(st.length>1?' ('+st.map(x=>esc(x[0])+': '+Number(x[1])).join(', ')+')':'')+' · first '+esc(when(g.first_seen))+' · last '+esc(when(g.last_seen))+' UTC'+(sha?' · '+sha:'')+(prOf(g.fix)?' · '+(g.fix.came_back?'did not help: ':'')+prOf(g.fix):'')+' · '+esc(g.id)+'</div><select data-id="'+esc(g.id)+'" aria-label="State of this error">'+['open','fixing','fixed','ignored'].map(x=>'<option'+(x===g.state?' selected':'')+'>'+x+'</option>').join('')+'</select></div>';
+  return '<div class="g">'+esc(g.app)+' '+esc(s.route||g.route)+' · '+full(s.why||g.why,200)+(s.detail?'<div class="dim">'+full(s.detail,200)+'</div>':'')+'<div class="dim">'+esc(g.kind)+' · '+times(g.count)+(st.length>1?' ('+st.map(x=>esc(x[0])+': '+Number(x[1])).join(', ')+')':'')+' · first '+esc(when(g.first_seen))+' · last '+esc(when(g.last_seen))+' UTC'+(sha?' · '+sha:'')+' · '+esc(g.id)+'</div><div class="now">'+signHtml(g.sign,g.fix&&g.fix.pr)+'</div><select data-id="'+esc(g.id)+'" aria-label="State of this error">'+['open','fixing','fixed','ignored'].map(x=>'<option'+(x===g.state?' selected':'')+'>'+x+'</option>').join('')+'</select></div>';
 }
 function problemHtml(p){
-  const lead=p.groups.find(g=>g.fix&&g.fix.pr)||p.groups[0];
-  return '<details class="p"><summary><span class="t">'+full(titleOf(p),200)+'<span class="dim" style="display:block">'+esc(p.apps.length>4?p.apps.length+' apps':p.apps.join(', '))+' · '+times(p.count)+(p.last_24h&&p.last_24h!==p.count?', '+Number(p.last_24h)+' in the last day':'')+' · last '+ago(p.last_seen)+'</span></span><span class="tags">'+(p.came_back?tag('came back','bad'):p.is_new&&p.section==='broken'?tag('new','bad'):'')+(p.cause&&p.cause.type==='limit'?'':fixTag(lead.fix,lead))+'</span></summary>'+p.groups.map(groupHtml).join('')+'</details>';
+  return '<details class="p"><summary><span class="t">'+full(titleOf(p),200)+'<span class="dim" style="display:block">'+esc(p.apps.length>4?p.apps.length+' apps':p.apps.join(', '))+' · '+times(p.count)+(p.last_24h&&p.last_24h!==p.count?', '+Number(p.last_24h)+' in the last day':'')+' · last '+ago(p.last_seen)+'</span></span><span class="tags">'+(p.is_new&&p.section==='broken'?tag('new','warn'):'')+signHtml(p.sign,p.pr)+'</span></summary>'+p.groups.map(groupHtml).join('')+'</details>';
 }
 function showProblems(d){
-  const by=k=>d.problems.filter(p=>p.section===k),n=by('broken').length,f=by('fixing').length;
-  $('sum').textContent=(n?n+(n===1?' problem needs':' problems need')+' a repair.':'Nothing needs a repair.')+(f?' '+f+(f===1?' is':' are')+' being repaired.':'');
+  const by=k=>d.problems.filter(p=>p.section===k),n=by('broken').length,f=by('fixing').length,x=by('fixed').length;
+  $('sum').textContent=(n?n+(n===1?' problem is':' problems are')+' not fixed yet.':'Nothing is waiting for a repair.')+(f?' '+f+(f===1?' is':' are')+' being repaired.':'')+(x?' '+x+(x===1?' is':' are')+' fixed.':'');
   $('pnote').textContent='The last 14 days.'+(d.gel.state==='read'&&d.gel.at?" Gel's list is from "+ago(d.gel.at)+'.':d.gel.state==='failed'?" Gel's list could not be read, so repairs under way are missing here.":'')+(d.cloudflare.state==='failed'?" Cloudflare's own errors could not be read this time.":'');
   $('plist').innerHTML=Object.keys(HEAD).map(k=>{
     const list=by(k);if(!list.length)return '';
     const head='<h2>'+HEAD[k][0]+'<small>'+list.length+'</small></h2>',body='<p class="say">'+HEAD[k][1]+'</p>'+list.map(problemHtml).join('');
-    return k==='broken'||k==='fixing'?'<section>'+head+body+'</section>':'<details class="more"><summary>'+head+'</summary>'+body+'</details>';
+    return k==='broken'||k==='fixing'||k==='fixed'?'<section>'+head+body+'</section>':'<details class="more"><summary>'+head+'</summary>'+body+'</details>';
   }).join('');
 }
 async function loadProblems(){
