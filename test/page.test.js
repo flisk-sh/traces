@@ -126,3 +126,13 @@ test('an error that came back names the pull request that did not help', async (
   expect(element('plist').innerHTML).toContain('✕ came back</span><span class="why">after <a');
   expect(element('plist').innerHTML).not.toContain('✓');
 });
+
+test('fixed without a known pull request says so, on both tabs', async () => {
+  const says = '✓ fixed</span><span class="why">no pull request known<';
+  const { element } = await problemsPage(answer([problem(group(), { section: 'fixed', sign: 'fixed' })]));
+  expect(element('plist').innerHTML).toContain(says);
+  const list = rowsPage();
+  list.requests[0].respond({ ok: true, json: async () => ({ totals: [], events: [{ ...rows('error').events[0], now: { sign: 'fixed', pr: null } }] }) });
+  await list.initial;
+  expect(list.element('rows').innerHTML).toContain(says);
+});

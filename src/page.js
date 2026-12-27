@@ -57,7 +57,7 @@ const when=s=>s.slice(5,16).replace('T',' ');
 // How an error stands now, with the pull request that repairs it. The same signs on a problem and on a row.
 const tag=(t,c)=>'<span class="tag '+(c||'')+'">'+esc(t)+'</span>';
 // tone, first line, second line. The first line gives way to the pull request where there is one.
-const SIGN={fixed:['good','✓ fixed',''],watching:['good','✓ fixed','being watched'],repairing:['warn','↻ being repaired',''],back:['bad','✕ came back',''],limit:['','no fix in code','free limit or busy service'],owner:['bad','✕ no fix yet','needs you'],answered:['','no fix needed','answered late or by another way'],stopped:['','no fix known','stopped by itself'],aside:['','set aside',''],open:['bad','✕ no fix yet','']};
+const SIGN={fixed:['good','✓ fixed','no pull request known'],watching:['good','✓ fixed','being watched'],repairing:['warn','↻ being repaired',''],back:['bad','✕ came back',''],limit:['','no fix in code','free limit or busy service'],owner:['bad','✕ no fix yet','needs you'],answered:['','no fix needed','answered late or by another way'],stopped:['','no fix known','stopped by itself'],aside:['','set aside',''],open:['bad','✕ no fix yet','']};
 const toneOf=k=>Object.hasOwn(SIGN,k)?SIGN[k][0]||'calm':'';
 const prName=url=>url.replace('https://github.com/flisk-sh/','').replace('/pull/',' #');
 const prLink=(url,mark,tone)=>'<a class="tag '+tone+'" href="'+esc(url)+'" target="_blank" rel="noopener">'+mark+esc(prName(url))+'</a>';
