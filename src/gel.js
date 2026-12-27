@@ -42,9 +42,16 @@ export async function readGel(env, { fetcher = fetch, log = console.error } = {}
 // "Done" and "it was repaired already" are over: an error seen after that came back. So did one that Gel lists again after a fix.
 const over = (fix) => fix.status === 'done' || (fix.status === 'looked' && fix.verdict === 'repaired');
 
+const LIVE_MS = 3600_000; // a merged repair is live within the hour, and Gel counts from there too
+function seenAfter(g, fix) {
+  if (!fix.at) return false;
+  if (fix.status === 'checking') return Date.parse(g.last_seen) > Date.parse(fix.at) + LIVE_MS;
+  return over(fix) && g.last_seen > fix.at;
+}
+
 /** The groups with `fix`. */
 export const addFixes = (groups, fixes) => groups.map((g) => {
   const { again, ...fix } = fixes.get(g.id) ?? {};
   if (!fix.status) return { ...g, fix: null };
-  return { ...g, fix: { ...fix, came_back: (again && fix.status === 'open') || (over(fix) && Boolean(fix.at) && g.last_seen > fix.at) } };
+  return { ...g, fix: { ...fix, came_back: (again && fix.status === 'open') || seenAfter(g, fix) } };
 });

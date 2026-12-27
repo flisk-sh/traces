@@ -15,6 +15,12 @@ export const LIMITS = {
 };
 
 /**
+ * What keeps a limit from running out again, where we know it: the pull request, and the time when the last errors of that day had ended.
+ * One of our own jobs had read the storage of the whole account; now it stops at a share of its own.
+ */
+export const REPAIRS = { 'storage-limit': { pr: 'https://github.com/flisk-sh/gel/pull/731', since: '2026-12-27T01:00:00.000Z' } };
+
+/**
  * The limit behind one row, or null. "every free model failed" is one only when each reason is known and is a busy model: the same sentence
  * once hid a prompt that was too long, and a limit is not sent to the one who fixes. A list that was cut may hide such a reason.
  */

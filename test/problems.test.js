@@ -1,6 +1,6 @@
 // One line for each cause, what needs a repair first, and what Gel does about it (docs/adr/0002).
 import { expect, test } from 'bun:test';
-import { addCauses } from '../src/causes.js';
+import { addCauses, addRepairs } from '../src/causes.js';
 import { addFixes, fixesOf, readGel } from '../src/gel.js';
 import { fingerprint, groupRows } from '../src/groups.js';
 import { limitOf } from '../src/limits.js';
@@ -58,16 +58,20 @@ const withGel = (entry, r = bug) => problemsOf(addFixes(groupsOf(r), fixesOf({ g
 
 test("Gel's word decides the section, and a person's mark wins", () => {
   expect(withGel({ status: 'open' }).section).toBe('broken');
-  for (const status of ['fixing', 'reverting', 'checking']) expect(withGel({ status, pr: PR })).toMatchObject({ section: 'fixing', groups: [{ fix: { status, pr: PR } }] });
-  expect(withGel({ status: 'looked', verdict: 'outside' }).section).toBe('limits');
-  expect(withGel({ status: 'looked', verdict: 'needs-owner' }).section).toBe('broken');
-  expect(withGel({ status: 'done', how: 'fixed', pr: PR, doneAt: ago(0.5) })).toMatchObject({ section: 'quiet', came_back: false });
+  for (const status of ['fixing', 'reverting']) expect(withGel({ status, pr: PR })).toMatchObject({ section: 'fixing', sign: 'repairing', pr: PR, groups: [{ fix: { status, pr: PR } }] });
+  expect(withGel({ status: 'checking', pr: PR, mergedAt: ago(0.5) })).toMatchObject({ section: 'fixed', sign: 'watching', pr: PR });
+  expect(withGel({ status: 'looked', verdict: 'outside' })).toMatchObject({ section: 'limits', sign: 'limit' });
+  expect(withGel({ status: 'looked', verdict: 'needs-owner' })).toMatchObject({ section: 'broken', sign: 'owner' });
+  expect(withGel({ status: 'done', how: 'stopped after a merge', doneAt: ago(0.5) })).toMatchObject({ section: 'quiet', sign: 'stopped', pr: null }); // silent is not fixed
+  expect(withGel({ status: 'done', how: 'fixed', pr: PR, doneAt: ago(0.5) })).toMatchObject({ section: 'fixed', sign: 'fixed', pr: PR, came_back: false });
   const marked = addFixes(addCauses(groupRows([bug], new Map([[id, { state: 'ignored', first_seen: ago(2), changed: ago(1) }]]))), fixesOf({ groups: { [id]: { status: 'open' } } }));
   expect(problemsOf(marked, NOW)[0].section).toBe('quiet');
 });
 
 test('an error seen after its fix came back', () => {
-  expect(withGel({ status: 'done', how: 'fixed', doneAt: ago(5) })).toMatchObject({ section: 'broken', came_back: true });
+  expect(withGel({ status: 'done', how: 'fixed', doneAt: ago(5) })).toMatchObject({ section: 'broken', sign: 'back', came_back: true });
+  expect(withGel({ status: 'checking', pr: PR, mergedAt: ago(5) })).toMatchObject({ section: 'broken', sign: 'back' });
+  expect(withGel({ status: 'checking', pr: PR, mergedAt: ago(1.5) })).toMatchObject({ section: 'fixed' }); // the new version was not live yet
   expect(withGel({ status: 'looked', verdict: 'repaired', lookedAt: ago(5) })).toMatchObject({ section: 'broken', came_back: true });
   expect(withGel({ status: 'open', again: PR })).toMatchObject({ section: 'broken', came_back: true, groups: [{ fix: { pr: PR } }] });
 });
@@ -75,7 +79,7 @@ test('an error seen after its fix came back', () => {
 test('a new repair of an error that came back is a repair, not a failure', () => {
   const again = 'https://github.com/flisk-sh/chat/pull/6';
   expect(withGel({ status: 'fixing', pr: PR, again })).toMatchObject({ section: 'fixing', came_back: false, groups: [{ fix: { pr: PR } }] });
-  expect(withGel({ status: 'done', how: 'fixed', pr: PR, again, doneAt: ago(0.5) })).toMatchObject({ section: 'quiet', came_back: false });
+  expect(withGel({ status: 'done', how: 'fixed', pr: PR, again, doneAt: ago(0.5) })).toMatchObject({ section: 'fixed', came_back: false });
 });
 
 test('a group that Gel found to be another one stands under that one', () => {
@@ -105,6 +109,26 @@ test("Gel's file is data: a value with another shape is left out, and a file tha
     expect(await readGel(env, { fetcher, log })).toMatchObject({ state: 'failed', fixes: new Map() });
   }
   expect(await readGel(env, { fetcher: async () => Response.json({ at: ago(1), groups: {} }) })).toMatchObject({ state: 'read', at: ago(1) });
+});
+
+test('a limit whose cause was removed is fixed, until it runs out again', () => {
+  const since = Date.parse('2026-12-27T01:00:00Z');
+  const at = (last, now) => problemsOf(addRepairs(groupsOf(row('voto', STORAGE, { last })), now), now)[0];
+  const before = '2026-12-27T00:33:00.000Z';
+  expect(at(before, since + 5 * 3600_000)).toMatchObject({ section: 'fixed', sign: 'watching', pr: 'https://github.com/flisk-sh/gel/pull/731' });
+  expect(at(before, since + 30 * 3600_000)).toMatchObject({ section: 'fixed', sign: 'fixed' });
+  expect(at('2026-12-28T01:00:00.000Z', since + 25 * 3600_000)).toMatchObject({ section: 'limits', sign: 'back' });
+  expect(addRepairs(groupsOf(bug), NOW)[0].fix).toBeUndefined();
+});
+
+test('each row says how its error stands now, newest first', async () => {
+  const env = { DB: d1(), ADMIN_KEY: 'adm' };
+  const hoursAgo = (h) => new Date(Date.now() - h * 3600_000);
+  await record(env, 'chat', { route: '/api', kind: 'error', why: 'TypeError: x is not a function' }, hoursAgo(1));
+  await record(env, 'chat', { route: '/api', kind: 'slow', why: 'answered in 74 s' }, hoursAgo(50)); // written later, happened earlier
+  await record(env, 'chat', { route: '/api', kind: 'sampled', why: 'a normal request' }, hoursAgo(60));
+  const body = await (await worker.fetch(new Request('https://t/api/events', { headers: { authorization: 'Bearer adm' } }), env)).json();
+  expect(body.events.map((e) => [e.kind, e.now])).toEqual([['error', { sign: 'open', pr: null }], ['slow', { sign: 'answered', pr: null }], ['sampled', null]]);
 });
 
 test('GET /api/problems: the same sign-in as the rest, more than 100 groups, and an app keeps the cause it shares', async () => {

@@ -2,10 +2,10 @@ import { PAGE } from './page.js';
 import { ICON_SVG, FAVICON_ICO_BASE64, TOUCH_PNG_BASE64 } from './icon.js';
 import { buildGraph } from './graph.js';
 import { codeOf, computerOf, groupBuilds } from './builds.js';
-import { groupRows, STATES } from './groups.js';
-import { addCauses } from './causes.js';
+import { fingerprint, groupRows, STATES } from './groups.js';
+import { addCauses, addRepairs } from './causes.js';
 import { addFixes, readGel } from './gel.js';
-import { problemsOf } from './problems.js';
+import { problemsOf, signOf } from './problems.js';
 
 import { jobMayRead } from './job-token.js';
 import { readCloudflare } from './cloudflare.js';
@@ -154,10 +154,13 @@ export async function events(request, env) {
   if (q.get('app')) { where.push('app = ?'); args.push(q.get('app')); }
   if (kind !== null) { where.push('kind = ?'); args.push(kind); }
   if (/^[A-Za-z0-9_-]{8,64}$/.test(q.get('req') || '')) { where.push('req = ?'); args.push(q.get('req')); }
-  const rows = await env.DB.prepare(`SELECT id, created, last, app, route, kind, why, expected, actual, model, effort, ms, status, detail, lang, req, sha, tokens, cost_micro, n FROM traces WHERE ${where.join(' AND ')} ORDER BY id DESC LIMIT 100`).bind(...args).all();
+  const rows = await env.DB.prepare(`SELECT id, created, last, app, route, kind, why, expected, actual, model, effort, ms, status, detail, lang, req, sha, tokens, cost_micro, n FROM traces WHERE ${where.join(' AND ')} ORDER BY created DESC, id DESC LIMIT 100`).bind(...args).all();
   const totals = await env.DB.prepare('SELECT app, kind, SUM(n) AS events FROM traces WHERE created >= ? GROUP BY app, kind ORDER BY events DESC').bind(since).all();
   const builds = await failedBuilds(env, days, q.get('app'), now);
-  return json(200, { days, builds, totals: totals.results, events: rows.results });
+  // How each error stands now. Always from all days, as on the first page, so that both say the same.
+  const { groups: known } = await explained(env, {});
+  const stands = new Map(known.map((g) => [g.id, { sign: signOf(g, now), pr: g.fix?.pr ?? null }]));
+  return json(200, { days, builds, totals: totals.results, events: rows.results.map((r) => ({ ...r, now: stands.get(fingerprint(r).id) ?? null })) });
 }
 
 // GET /api/graph?days=7&app=chat: counts of every reroute by day, reason, model, destination and language, for the Graph tab. Same access as /api/events.
@@ -208,7 +211,7 @@ async function withSamples(env, list) {
 // of them, and the app and the kind are chosen after that.
 async function explained(env, { days, app, kind = null }) {
   const [all, gel] = await Promise.all([loadGroups(env, { days }), readGel(env)]);
-  const groups = addFixes(addCauses(all), gel.fixes).filter((g) => (!app || g.app === app) && (!kind || g.kind === kind));
+  const groups = addRepairs(addFixes(addCauses(all), gel.fixes)).filter((g) => (!app || g.app === app) && (!kind || g.kind === kind));
   return { groups, apps: [...new Set(all.map((g) => g.app))].sort((a, b) => a.localeCompare(b)), gel: { state: gel.state, at: gel.at } };
 }
 

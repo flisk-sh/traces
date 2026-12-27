@@ -1,6 +1,6 @@
 // What stands behind an error group (docs/adr/0002). Pure: it reads the text of a group and says what it means; nothing here writes.
 import { hash16, normalise } from './groups.js';
-import { LIMITS } from './limits.js';
+import { LIMITS, REPAIRS } from './limits.js';
 
 /** Did a person get their answer? */
 export const impactOf = (kind, cause) => (cause?.type === 'limit' || kind === 'capped' ? 'limit' : { rerouted: 'recovered', slow: 'slow' }[kind] ?? 'failed');
@@ -28,3 +28,12 @@ export function addCauses(groups) {
     return { ...g, cause, impact: impactOf(g.kind, cause) };
   });
 }
+
+const PROOF_MS = 24 * 3600_000; // a repair is called fixed after a day without the error
+/** The groups of a limit whose cause was removed get that repair as their `fix`, unless Gel knows a repair of their own. */
+export const addRepairs = (groups, now = Date.now()) => groups.map((g) => {
+  const known = REPAIRS[g.cause?.id];
+  if (!known || g.fix?.pr) return g;
+  const proven = now - Date.parse(known.since) >= PROOF_MS;
+  return { ...g, fix: { status: proven ? 'done' : 'checking', pr: known.pr, how: 'fixed', verdict: null, as: null, at: known.since, came_back: g.last_seen > known.since } };
+});
