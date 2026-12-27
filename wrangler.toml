@@ -22,7 +22,7 @@ database_id = "748475e4-c4d7-4d15-a4fb-688ef63e9da0"
 [vars]
 LOGIN_PUBLIC_KEY = "g_3cGlqaMDf4mM4Bgfv8EO6js7yW_bcSW7cOUpSwLc0"  # public half of the login Worker's key, not secret
 ADMIN_LOGINS = "odykyi"
-# What Gel does about each error group: a public file that its job Trace watch writes (docs/adr/0002). Without this line nothing is asked.
+# What Gel does about each error group: the file that its job Trace watch writes (docs/adr/0002). Without this line nothing is asked.
 GEL_LIST = "https://raw.githubusercontent.com/flisk-sh/gel/trace-watch/trace-watch.json"
 # GitHub Actions jobs that may read, each with its own paths (flisk-sh/connectors ADR 0150). Public ids, not secrets.
 READERS = '''[{
