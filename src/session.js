@@ -11,6 +11,9 @@ export const mayRead = (env, login) => String(env.ADMIN_LOGINS || '').toLowerCas
 
 // The login name when the cookie is ours, not expired and the person may read; otherwise null.
 export async function readSession(env, request, now = Date.now()) {
+  return (await readPerson(env, request, now))?.login ?? null;
+}
+export async function readPerson(env, request, now = Date.now()) {
   const user = await auth.read(request, siteOf(env, request), now);
-  return user && mayRead(env, user.login) ? user.login : null;
+  return user && mayRead(env, user.login) ? user : null;
 }

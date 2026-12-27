@@ -6,7 +6,8 @@ import { groupRows, STATES } from './groups.js';
 
 import { jobMayRead } from './job-token.js';
 import { readCloudflare } from './cloudflare.js';
-import { auth as session, readSession, mayRead, siteOf } from './session.js';
+import { isOldTab } from './old-tab.js';
+import { auth as session, readPerson, readSession, mayRead, siteOf } from './session.js';
 export const KINDS = ['error', 'rerouted', 'slow', 'unexpected', 'capped', 'sampled']; // sampled: a normal request a client chose to keep, to compare problems against
 export const KEEP_DAYS = 14;
 export const PER_MINUTE = 100; // rows a minute per app: a storm of errors cannot fill D1
@@ -293,8 +294,8 @@ export async function report(env, props, event, ctx) {
 export const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The org bar reads the signed-in login from [data-flisk-login]. Only an allowed, signed-in person gets it; the page is no-store already.
 async function pageFor(request, env) {
-  const login = await readSession(env, request);
-  return PAGE.replace('<!--LOGIN-->', login ? `<span data-flisk-login hidden>${escHtml(login)}</span>` : '');
+  const user = await readPerson(env, request);
+  return PAGE.replace('<!--LOGIN-->', user ? `<i id="me" data-id="${user.id}" hidden></i><span data-flisk-login hidden>${escHtml(user.login)}</span>` : '');
 }
 
 const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
@@ -310,6 +311,7 @@ export default {
     if (ICONS[pathname] && request.method === 'GET') return ICONS[pathname]();
     if (pathname === '/v1/trace' && request.method === 'POST') return ingest(request, env, ctx);
     if (pathname.startsWith('/auth/') && request.method === 'GET') return auth(request, env);
+    if (pathname.startsWith('/api/') && (await isOldTab(request, env))) return json(409, { error: 'You switched to another account in another tab. Reload this page.' });
     if (pathname === '/api/graph' && request.method === 'GET') return graph(request, env);
     if (pathname === '/api/events' && request.method === 'GET') return events(request, env);
     if (pathname === '/api/groups' && request.method === 'GET') return groups(request, env);
