@@ -41,10 +41,16 @@ export function routeOf(trigger) {
 
 // Sign-in and accounts: what kind of error, never its words.
 const QUIET = new Set(['login', 'account']);
+// The fixed words that login's own code writes first on a line (flisk-sh/login src). They name the kind of error; what follows is dropped.
+const LOGIN_KINDS = new Set(['site_not_on_list', 'token_exchange_failed', 'user_not_saved', 'accounts_failed', 'accounts_not_read', 'block_list_bad_entries', 'blocked_user_not_on_block_list']);
 export function messageOf(app, text) {
   const lines = String(text ?? '').slice(0, 1000).split('\n').map((l) => l.trim()).filter(Boolean); // cut first: the patterns below take long on a very long line
   const line = lines.find((l) => !/^at /.test(l)) ?? lines[0] ?? ''; // "at worker.js:9:1" says where, not what
-  if (QUIET.has(app)) return `${/\b([A-Z][A-Za-z]*Error)\b/.exec(line)?.[1] ?? 'an error'} (the text is not kept for ${app})`;
+  if (QUIET.has(app)) {
+    const kind = app === 'login' && /^[a-z_]+/.exec(line)?.[0];
+    if (LOGIN_KINDS.has(kind)) return kind;
+    return `${/\b([A-Z][A-Za-z]*Error)\b/.exec(line)?.[1] ?? 'an error'} (the text is not kept for ${app})`;
+  }
   // What stands in quotes may be what a person typed. A single word in single quotes is kept: it is mostly a name from our code (reading 'name').
   const word = (all, inside) => (/^[\w$.-]{1,40}$/.test(inside) ? all : '<text>');
   return line.replace(/"[^"]*(?:"|$)/g, '<text>').replace(/(?<!\w)'([^']*)'/g, word).replace(/`([^`]*)`/g, word)
