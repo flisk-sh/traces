@@ -1,4 +1,5 @@
 import { PAGE } from './page.js';
+import { notFoundPage } from './not-found.js';
 import { ICON_SVG, FAVICON_ICO_BASE64, TOUCH_PNG_BASE64 } from './icon.js';
 import { buildGraph } from './graph.js';
 import { codeOf, computerOf, groupBuilds } from './builds.js';
@@ -348,6 +349,8 @@ export default {
     if (pathname === '/api/groups' && request.method === 'GET') return groups(request, env);
     if (pathname === '/api/groups/state' && request.method === 'POST') return setGroupState(request, env);
     if (pathname === '/' && request.method === 'GET') return new Response(await pageFor(request, env), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; script-src 'unsafe-inline' https://flisk.sh https://flisk.si; style-src 'unsafe-inline' https://flisk.si; img-src 'self' https://flisk.si data:; font-src https://raw.githubusercontent.com https://flisk.si data:; connect-src 'self' https://analytics.flisk.si https://flisk.si" } });
+    // A person who followed a wrong link gets a page with a way back; a program gets JSON.
+    if ((request.method === 'GET' || request.method === 'HEAD') && !/^\/(api|v1)\//.test(pathname)) return notFoundPage(request.method);
     return json(404, { error: 'not found' });
   },
   async scheduled(_event, env) {
