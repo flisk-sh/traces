@@ -48,7 +48,7 @@ svg text{font:400 11px var(--mono);fill:var(--soft)}svg .m{fill:var(--mute)}svg{
 <div class="wrapt" id="wrapt" hidden><div id="msg"></div><table><thead><tr><th title="UTC">When (UTC)</th><th>Fixed by</th><th class="hide">App</th><th class="hide">Kind</th><th>What</th><th class="hide">Planned → happened</th><th class="hide">Took</th></tr></thead><tbody id="rows"></tbody></table></div><footer>No prompts, answers or keys are ever stored.</footer>
 </main><script>
 // Signed in: hide the sign-in button and ask for the Flisk side menu (flisk.si/assets/side.js), which is for the cabinet only.
-function cabinet(){document.getElementById('signin').style.display='none';if(typeof window==='object'&&!window.fliskMenu){window.fliskMenu={};dispatchEvent(new Event('flisk:menu'))}}
+function cabinet(){document.getElementById('signin').style.display='none';if(typeof window==='object'&&!window.fliskMenu)sideMenu()}
 const $=id=>document.getElementById(id);
 // The account this page was drawn for (src/old-tab.js).
 const me=$('me')?.dataset?.id,ME=me?{'x-flisk-account':me}:{},SWITCHED='You switched to another account in another tab. Reload this page.';$('switch').hidden=!me;
@@ -189,14 +189,23 @@ async function loadProblems(){
   if(!r.ok){$('sum').textContent=r.status===409?SWITCHED:r.status===404?'Sign in with a GitHub account that may read traces.':'Traces could not read the problems. Try again.';$('pnote').textContent='';$('plist').innerHTML='';return}
   const d=await r.json();
   if(request!==problemsRequest)return;
-  cabinet();appList(d.apps);showProblems(d);
+  if(!$('app').value)unfixed=d.problems.filter(p=>p.section==='broken');
+  cabinet();if(typeof window==='object')sideMenu();appList(d.apps);showProblems(d);
 }
 $('plist').onchange=async e=>{const s=e.target.closest('select');if(!s)return;
   const r=await fetch('/api/groups/state',{method:'POST',credentials:'same-origin',headers:{...ME,'content-type':'application/json'},body:JSON.stringify({id:s.dataset.id,state:s.value})});
   if(!r.ok)$('sum').textContent=r.status===409?SWITCHED:'The state was not saved.';else loadProblems()};
+// The side menu shows the three views, and how many problems nobody has repaired yet. A new one is named on a card.
+let unfixed=null;
+function sideMenu(){if(typeof window!=='object')return;
+  const row=(k,label,picture)=>({label,picture,href:'#'+k,current:k===tab}),fresh=unfixed?unfixed.filter(p=>p.is_new):[];
+  window.fliskMenu={rows:[{...row('problems','Problems','checks'),...(unfixed?unfixed.length?{signal:unfixed.length+' not fixed',tone:'bad'}:{signal:'All fixed',tone:'good'}:{})},row('rows','Rows','traces'),row('graph','Graph','flisk-analytics')],
+    ...(fresh.length?{alert:{title:fresh.length+(fresh.length===1?' new problem':' new problems'),about:String(titleOf(fresh[0])).slice(0,90),action:'See it',href:'#problems'}}:{})};
+  dispatchEvent(new Event('flisk:menu'))}
 const TABS={problems:loadProblems,rows:load,graph:loadGraph},VIEW={problems:'problems',rows:'wrapt',graph:'graph'};
 function setTab(t){tab=t;for(const k in TABS){$(VIEW[k]).hidden=k!==t;$('tab'+k).className=k===t?'on':''}
-  $('builds').hidden=!hasBuilds||t!=='rows';$('tot').hidden=t!=='rows';$('kind').hidden=t!=='rows';$('days').hidden=t==='problems';return TABS[t]()}
+  $('builds').hidden=!hasBuilds||t!=='rows';$('tot').hidden=t!=='rows';$('kind').hidden=t!=='rows';$('days').hidden=t==='problems';if(typeof window==='object'&&window.fliskMenu)sideMenu();return TABS[t]()}
+if(typeof window==='object')addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(TABS[t]&&t!==tab)setTab(t)});
 for(const k in TABS)$('tab'+k).onclick=()=>setTab(k);
 const again=()=>TABS[tab]();$('go').onclick=again;['app','kind','days'].forEach(i=>$(i).onchange=again);loadProblems();
 </script></body></html>`;
