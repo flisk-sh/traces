@@ -1,5 +1,5 @@
 // Error groups (docs/adr/0001).
-import { beforeEach, expect, test } from 'bun:test';
+import { afterAll, beforeEach, expect, setSystemTime, test } from 'bun:test';
 import { PAGE } from '../src/page.js';
 import { fingerprint, groupRows, hash16, normalise, placeOf } from '../src/groups.js';
 import { REPOS, repoOf } from '../src/repos.js';
@@ -11,7 +11,9 @@ const setState = (env, body, { key = 'adm', type = 'application/json' } = {}) =>
 const NOW = new Date('2026-12-24T12:00:00Z');
 const ago = (hours) => new Date(NOW.getTime() - hours * 3600000);
 const bug = { route: '/api/save', kind: 'error', why: 'TypeError: x is not a function', detail: 'save index.js:120:7' };
-beforeEach(resetLimits);
+// Groups show the last 14 days, so these tests have a day of their own.
+beforeEach(() => { setSystemTime(NOW); resetLimits(); });
+afterAll(() => setSystemTime());
 
 test('numbers, ids and durations do not make a new group; the place has no line numbers', () => {
   expect(normalise('timed out after 1532 ms for user 4821')).toBe('timed out after <time> for user <n>');
