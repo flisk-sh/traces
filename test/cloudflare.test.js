@@ -37,6 +37,11 @@ test('no name, address or email is kept, and sign-in keeps only the kind of erro
   expect(messageOf('chat', 'a'.repeat(200_000))).toHaveLength(200);
   expect(performance.now() - start).toBeLessThan(500); // a long line without an end took seconds
   expect(messageOf('login', 'TypeError: ana typed this')).toBe('TypeError (the text is not kept for login)');
+  // Login's own word for what failed is kept, and nothing after it.
+  expect(messageOf('login', 'site_not_on_list https://ana.example')).toBe('site_not_on_list');
+  expect(messageOf('login', 'user_not_saved TypeError: ana')).toBe('user_not_saved');
+  expect(messageOf('login', 'ana_typed_this')).toBe('an error (the text is not kept for login)');
+  expect(messageOf('account', 'user_not_saved ana')).toBe('an error (the text is not kept for account)');
 });
 
 test('it asks once an hour, with the time since the last look, and only for errors', async () => {
