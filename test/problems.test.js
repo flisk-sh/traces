@@ -33,6 +33,9 @@ test('a sentence seen in three apps is one cause; in two apps, or when it says n
 test('a limit never hides a bug', () => {
   const failed = (detail) => limitOf({ kind: 'error', why: 'every free model failed', detail });
   expect(limitOf({ kind: 'error', why: EMPTY })).toBe('free-ai');
+  // Translate at its share of the day, and Cloudflare at the whole account's.
+  expect(limitOf({ kind: 'error', why: "translate: @cf/mistralai/mistral-small-3.1-24b-instruct failed: this site's share of the daily free allocation is used up" })).toBe('free-ai');
+  expect(limitOf({ kind: 'error', why: 'AiError: 4006: you have used up your daily free allocation of 10,000 neurons' })).toBe('free-ai');
   expect(failed('wolf skipped: resting 2 more min after a limit; openrouter: every free model is resting after a failure')).toBe('free-ai');
   expect(failed('wolf: The model answered with an error (HTTP 413): body too large; openrouter: every free model is resting')).toBe(null);
   expect(failed('pollinations: Your pollinations API key was refused: Prompt too long')).toBe(null);

@@ -4,6 +4,9 @@
 const STORAGE = /\bExceeded allowed rows read or written in Durable Objects free tier\b/i;
 // What Chat tells a person when the free models are taken or today's share is used up.
 const FREE_AI = /^(?:failed: )?(?:The free AI is busy|Today's free AI is nearly used up)\b/i;
+// Workers AI, or an app that stops at a share of its own, says that the day's free AI is used up ("4006: you have used up your daily free
+// allocation of 10,000 neurons"). The sentence can stand anywhere, because an app writes the model's name before it.
+const DAILY_AI = /\bdaily free allocation\b/i;
 // One reason in Chat's list of what each model said ("wolf skipped: resting 2 more min; openrouter: ...").
 const BUSY = /\bbusy\b|\bresting\b|\bkept for others\b|\btry again\b|\bHTTP (?:429|503)\b/i;
 const onlyBusy = (reasons) => reasons.split(';').every((r) => BUSY.test(r));
@@ -26,7 +29,7 @@ export const REPAIRS = { 'storage-limit': { pr: 'https://github.com/flisk-sh/gel
  */
 export function limitOf({ kind, why, detail }) {
   if (STORAGE.test(why)) return 'storage-limit';
-  if (FREE_AI.test(why)) return 'free-ai';
+  if (FREE_AI.test(why) || DAILY_AI.test(why)) return 'free-ai';
   if (why === 'every free model failed') return detail && detail.length < CUT && onlyBusy(detail) ? 'free-ai' : null;
   return kind === 'rerouted' && onlyBusy(String(why)) ? 'free-ai' : null;
 }

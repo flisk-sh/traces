@@ -27,6 +27,6 @@ system.
 
 # The brief
 
-`node docs/bench/brief.mjs` writes `docs/brief.json`. Sources: `src/index.js` (problem kinds), `docs/analytics-30d.json`
-(Flisk Analytics for traces.flisk.si, copied as returned), `docs/bench/north-star.json`, a count of `test(` in `test/`, and
+`node docs/bench/brief.mjs` writes `docs/brief.json`. Sources: `src/index.js` (problem kinds), the list that GEL
+writes from Traces every six hours (`trace-watch.json` in flisk-sh/gel: how many repositories, how many groups wait), `docs/bench/north-star.json`, a count of `test(` in `test/`, and
 three live requests to https://traces.flisk.si/ (page open, post without key refused, read without login refused).
