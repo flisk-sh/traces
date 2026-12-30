@@ -12,6 +12,8 @@ The database holds these tables and fields:
 - `trace_sources`: failed, name, read_to
 - `traces`: actual, app, cost_micro, created, detail, effort, expected, id, kind, lang, last, model, ms, n, req, route, sha, source, status, tokens, why
 
+Rows of kind `sampled` from Flisk Analytics hold what visitors did on Flisk's own websites as sums: visits, bounce rate and the places clicked on the home page, never words or anything about one visitor. They are deleted after 14 days like other rows.
+
 ## Cookies
 
 The app sets these cookies:

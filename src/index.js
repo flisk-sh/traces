@@ -192,9 +192,9 @@ const GROUP_LIMIT = 100;
 const SAMPLE_FIELDS = 'id, created, last, route, kind, why, expected, actual, model, effort, ms, status, detail, lang, req, sha';
 
 // The groups of the last `days` days, computed from the rows (docs/adr/0001): one read of the rows, one of the decisions, one of the sample rows.
-export async function loadGroups(env, { days = KEEP_DAYS, now = Date.now() } = {}) {
+export async function loadGroups(env, { days = KEEP_DAYS, now = Date.now(), sampled = false } = {}) {
   const since = new Date(now - days * 86400000).toISOString();
-  const where = ['created >= ?', "kind <> 'sampled'"];
+  const where = ['created >= ?', sampled ? "kind = 'sampled'" : "kind <> 'sampled'"];
   const args = [new Date(now - 86400000).toISOString(), since];
   const rows = await env.DB.prepare(`SELECT app, route, kind, why, detail, sha, source, MIN(created) AS first, MAX(last) AS last, SUM(n) AS events, SUM(CASE WHEN last >= ? THEN n ELSE 0 END) AS recent, MAX(id) AS id FROM traces WHERE ${where.join(' AND ')} GROUP BY app, route, kind, why, detail, sha, source ORDER BY events DESC LIMIT 5000`).bind(...args).all();
   return groupRows(rows.results, await decisions(env));
@@ -211,7 +211,7 @@ async function withSamples(env, list) {
 // Groups with what stands behind them and what Gel does about them (docs/adr/0002). A cause can be in several apps, so it is found over all
 // of them, and the app and the kind are chosen after that.
 async function explained(env, { days, app, kind = null }) {
-  const [all, gel] = await Promise.all([loadGroups(env, { days }), readGel(env)]);
+  const [all, gel] = await Promise.all([loadGroups(env, { days, sampled: kind === 'sampled' }), readGel(env)]);
   const groups = addRepairs(addFixes(addCauses(all), gel.fixes)).filter((g) => (!app || g.app === app) && (!kind || g.kind === kind));
   return { groups, apps: [...new Set(all.map((g) => g.app))].sort((a, b) => a.localeCompare(b)), gel: { state: gel.state, at: gel.at } };
 }
