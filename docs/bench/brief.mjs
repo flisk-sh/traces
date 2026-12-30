@@ -11,7 +11,7 @@ import { KINDS } from "../../src/index.js";
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const day = new Date().toISOString().slice(0, 10);
 const json = (f) => JSON.parse(readFileSync(join(root, f), "utf8"));
-const analytics = json("docs/analytics-30d.json").current;
+const copy = json("docs/analytics-30d.json"), analytics = copy.current;
 const ns = json("docs/bench/north-star.json");
 const status = async (u, init) => (await fetch(u, { redirect: "manual", headers: { "user-agent": "flisk-traces-bench" }, ...init })).status;
 // the three public doors, each must answer the way the README says: the page is open, a post without a key and a read without a login are refused
@@ -31,6 +31,7 @@ const out = {
   where: { value: doors, unit: "public doors answering as designed, of 3", source: "https://traces.flisk.si/" },
   when: { value: analytics.viewsPerVisit, unit: "pageviews per visit", source: "docs/analytics-30d.json" },
 };
-for (const k of Object.keys(out)) out[k].measuredAt = day;
+// the copy of Flisk Analytics is as old as the day it was read, not as this run
+for (const k of Object.keys(out)) out[k].measuredAt = out[k].source === "docs/analytics-30d.json" ? copy.readOn : day;
 writeFileSync(join(root, "docs/brief.json"), JSON.stringify(out, null, 2) + "\n");
 console.log(JSON.stringify(out, null, 2));

@@ -26,7 +26,7 @@ const db = {
           },
           async run() {
             if (/^UPDATE traces/.test(sql)) { const r = rows.find((x) => x.id === a[1]); r.n++; r.last = a[0]; updates++; return {}; }
-            if (/^INSERT INTO traces/.test(sql)) { rows.push({ id: rows.length + 1, app: a[1], route: a[2], kind: a[3], why: a[4], actual: a[6], lang: a[12], last: a[13], n: 1 }); inserts++; return {}; }
+            if (/^INSERT INTO traces/.test(sql)) { rows.push({ id: rows.length + 1, app: a[1], route: a[2], kind: a[3], why: a[4], actual: a[6], lang: a[12], last: a.at(-1), n: 1 }); inserts++; return {}; }
             return {}; // DELETE of rows past the keep window: none are that old here
           },
         };

@@ -1,9 +1,9 @@
 {
   "what": {
-    "value": 5,
+    "value": 6,
     "unit": "problem kinds",
     "source": "src/index.js",
-    "measuredAt": "2026-11-29"
+    "measuredAt": "2026-12-30"
   },
   "who": {
     "value": 16,
@@ -15,19 +15,19 @@
     "value": 90,
     "unit": "rows not stored per 100 failing requests",
     "source": "docs/bench/north-star.json",
-    "measuredAt": "2026-11-29"
+    "measuredAt": "2026-12-30"
   },
   "how": {
-    "value": 48,
+    "value": 135,
     "unit": "tests",
     "source": "docs/bench/brief.mjs",
-    "measuredAt": "2026-12-08"
+    "measuredAt": "2026-12-30"
   },
   "where": {
     "value": 3,
     "unit": "public doors answering as designed, of 3",
     "source": "https://traces.flisk.si/",
-    "measuredAt": "2026-11-29"
+    "measuredAt": "2026-12-30"
   },
   "when": {
     "value": 2.22,
