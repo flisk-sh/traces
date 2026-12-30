@@ -127,7 +127,7 @@
     },
     "who": {
       "answer": "the people who run Flisk apps and read what went wrong",
-      "metric": "visitors in the last 30 days",
+      "metric": "repositories whose errors are followed",
       "target": 10
     },
     "why": {
@@ -147,8 +147,9 @@
     },
     "when": {
       "answer": "when a request fails, is rerouted, runs slow or hits a cap",
-      "metric": "pageviews per visit",
-      "target": 3
+      "metric": "error groups that wait for a fix",
+      "target": 0,
+      "better": "lower"
     }
   }
 }

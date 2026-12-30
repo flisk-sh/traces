@@ -6,10 +6,10 @@
     "measuredAt": "2026-12-30"
   },
   "who": {
-    "value": 16,
-    "unit": "visitors, 30 days",
-    "source": "docs/analytics-30d.json",
-    "measuredAt": "2026-11-29"
+    "value": 23,
+    "unit": "repositories whose errors are followed",
+    "source": "https://raw.githubusercontent.com/flisk-sh/gel/trace-watch/trace-watch.json",
+    "measuredAt": "2026-12-30"
   },
   "why": {
     "value": 90,
@@ -30,9 +30,9 @@
     "measuredAt": "2026-12-30"
   },
   "when": {
-    "value": 2.22,
-    "unit": "pageviews per visit",
-    "source": "docs/analytics-30d.json",
-    "measuredAt": "2026-11-29"
+    "value": 2,
+    "unit": "error groups that wait for a fix",
+    "source": "https://raw.githubusercontent.com/flisk-sh/gel/trace-watch/trace-watch.json",
+    "measuredAt": "2026-12-30"
   }
 }
