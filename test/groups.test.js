@@ -178,3 +178,12 @@ test('a course step that failed goes to the repository of the product, not to Le
   for (const why of ['TypeError: x is not a function', 'No Such Product: step tool failed, exit 1', 'constructor: step x failed', 'Translate: something else']) expect(repo('learn', why)).toBe('flisk-sh/learn');
   expect(repo('chat', 'Translate: step translate failed')).toBe('flisk-sh/chat'); // only Learn speaks for another product
 });
+
+test('kind=sampled answers with the sampled rows and only those, each with its latest words', async () => {
+  const e = { DB: d1(), ADMIN_KEY: 'adm' };
+  await record(e, 'analytics', { route: '/usage/games.flisk.si/phone', kind: 'sampled', why: 'home page clicks', actual: 'days=7 | clicks=12' }, ago(30));
+  await record(e, 'analytics', { route: '/usage/games.flisk.si/phone', kind: 'sampled', why: 'home page clicks', actual: 'days=7 | clicks=15' }, ago(2));
+  await record(e, 'chat', { route: '/api/ask', kind: 'error', why: 'boom' }, ago(2));
+  const res = await (await get(e, '/api/groups?kind=sampled&app=analytics')).json();
+  expect(res.groups.map((g) => [g.route, g.sample.actual])).toEqual([['/usage/games.flisk.si/phone', 'days=7 | clicks=15']]);
+});
