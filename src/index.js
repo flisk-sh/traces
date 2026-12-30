@@ -189,6 +189,7 @@ async function decisions(env) {
 }
 
 const GROUP_LIMIT = 100;
+const SAMPLED_LIMIT = 500;
 const SAMPLE_FIELDS = 'id, created, last, route, kind, why, expected, actual, model, effort, ms, status, detail, lang, req, sha';
 
 // The groups of the last `days` days, computed from the rows (docs/adr/0001): one read of the rows, one of the decisions, one of the sample rows.
@@ -238,7 +239,8 @@ export async function groups(request, env) {
   const days = Math.min(KEEP_DAYS, Math.max(1, Number(q.get('days')) || KEEP_DAYS));
   const cloudflare = await readCloudflare(env, { scrub });
   const { groups: all, gel } = await explained(env, { days, app: q.get('app') || null, kind });
-  const shown = all.filter((g) => !state || g.state === state).slice(0, GROUP_LIMIT);
+  // Summaries of websites are several for each website, and a cut list would leave some websites out.
+  const shown = all.filter((g) => !state || g.state === state).slice(0, kind === 'sampled' ? SAMPLED_LIMIT : GROUP_LIMIT);
   return json(200, { days, cloudflare, gel, total: all.length, groups: await withSamples(env, shown) });
 }
 
