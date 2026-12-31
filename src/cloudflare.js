@@ -34,8 +34,10 @@ const OWN = new Set(['api', 'v1', 'auth', 'mcp', 'service', 'oauth', 'webhook', 
 export function routeOf(trigger) {
   const path = /^[A-Z]+ (\/\S*)$/.exec(String(trigger ?? ''))?.[1];
   if (!path) return '/scheduled'; // a timer or a queue has no address
-  const [first = '', second = ''] = path.split(/[?#]/)[0].split('/').slice(1);
+  const [first = '', second = '', third = ''] = path.split(/[?#]/)[0].split('/').slice(1);
   if (!OWN.has(first)) return first ? '/page' : '/';
+  // "/api/v1" is every route of a public API, so an error there said nothing about where it was.
+  if (first === 'api' && /^v\d$/.test(second)) return /^[a-z][a-z-]{0,23}$/.test(third) ? `/api/${second}/${third}` : `/api/${second}`;
   return /^[a-z][a-z-]{0,23}$/.test(second) ? `/${first}/${second}` : `/${first}`;
 }
 

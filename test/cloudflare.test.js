@@ -122,3 +122,8 @@ test('the answer of /api/groups says how the look at Cloudflare went', async () 
   const res = await worker.fetch(new Request('https://t/api/groups', { headers: { authorization: 'Bearer adm' } }), { DB: d1(), ADMIN_KEY: 'adm' });
   expect(await res.json()).toMatchObject({ cloudflare: { state: 'off' }, groups: [] });
 });
+
+test('a route of a versioned API is named, without anything a person typed', () => {
+  expect(['GET /api/v1/stars?repo=a/b', 'GET /api/v1/trends/products', 'GET /api/v1', 'GET /api/v1/Ana-2', 'GET /api/v1/42', 'GET /ana/v1/secret', 'POST /api/run'].map(routeOf))
+    .toEqual(['/api/v1/stars', '/api/v1/trends', '/api/v1', '/api/v1', '/api/v1', '/page', '/api/run']);
+});
