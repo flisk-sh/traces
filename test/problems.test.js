@@ -22,6 +22,25 @@ test('one outage in many apps is one problem, whatever each app writes in front 
   expect(list[1]).toMatchObject({ id: 'storage-limit', section: 'limits', apps: ['learn', 'platform', 'voto'], count: 11 });
 });
 
+test('the whole account running out of Durable Objects requests is one limit in every app\'s words', () => {
+  const DO = 'Exceeded allowed volume of requests in Durable Objects free tier.';
+  expect(limitOf({ kind: 'error', why: DO })).toBe('durable-requests');
+  expect(limitOf({ kind: 'error', why: `share: not counted: ${DO}` })).toBe('durable-requests');
+  expect(limitOf({ kind: 'error', why: `voto clock failed, the tick runs without it: ${DO}` })).toBe('durable-requests');
+  const list = problemsOf(groupsOf(
+    row('search', `share: not counted: ${DO}`, { events: 266 }),
+    row('translate', `share: not counted: ${DO}`, { events: 2 }),
+    row('learn', `[certificate] step: Error: storage call step: ${DO}`, { events: 10 }),
+    row('login', 'user_not_saved'),
+  ), NOW);
+  expect(list).toHaveLength(2);
+  expect(list.find((p) => p.cause?.id === 'durable-requests')).toMatchObject({
+    section: 'limits', sign: 'limit', apps: ['learn', 'search', 'translate'], count: 278,
+  });
+  expect(list.find((p) => p.cause?.id === 'durable-requests').groups.every((g) => g.impact === 'limit')).toBe(true);
+  expect(list.find((p) => p.apps.includes('login'))).toMatchObject({ section: 'broken' });
+});
+
 test('a sentence seen in three apps is one cause; in two apps, or when it says nothing, it is not', () => {
   const same = (apps, why) => groupsOf(...apps.map((a) => row(a, why))).map((g) => g.cause?.type ?? null);
   expect(same(['chat', 'learn', 'voto'], 'Error: Network connection lost.')).toEqual(['shared', 'shared', 'shared']);
